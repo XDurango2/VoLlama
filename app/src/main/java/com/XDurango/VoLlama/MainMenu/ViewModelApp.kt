@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.viewModelScope
 import com.XDurango.VoLlama.Nearby.NearbyConnectionService
+import com.XDurango.VoLlama.R
 import com.google.android.gms.nearby.connection.ConnectionInfo
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,12 +21,12 @@ class ViewModelApp @Inject constructor(private val nearbyService: NearbyConnecti
 
 
     // ---------------- UI STATE ----------------
-    private val _uiState = MutableStateFlow(MainMenuUiState())
+    private val _uiState = MutableStateFlow(MainMenuUiState(endpointName = nearbyService.displayName))
     val uiState = _uiState.asStateFlow()
 
     // ---------------- ONE-SHOT EVENTS ----------------
-    private val _toastMessage = MutableStateFlow<String?>(null)
-    val toastMessage: StateFlow<String?> = _toastMessage.asStateFlow()
+    private val _toastMessage = MutableStateFlow<Int?>(null)
+    val toastMessage: StateFlow<Int?> = _toastMessage.asStateFlow()
 
     val showConnectionDialog: LiveData<Pair<String, ConnectionInfo>?> =
         nearbyService.showConnectionDialog
@@ -34,107 +35,82 @@ class ViewModelApp @Inject constructor(private val nearbyService: NearbyConnecti
     init {
         observeNearby()
     }
-    val callStatus : StateFlow<NearbyConnectionService.ConnectionSignal?> = nearbyService.receivedSignals
 
     // ---------------- EVENT HANDLER ----------------
-   // @RequiresPermission(Manifest.permission.RECORD_AUDIO)
     fun onEvent(event: MainEvent) {
         when (event) {
 
             MainEvent.StartConnection -> {
-                _uiState.update { it.copy(showBottomSheet = true) }
-                startDiscovery()
+                nearbyService.openPairing()
             }
 
             MainEvent.CloseBottomSheet -> {
-                if (_uiState.value.nearbyStatus != NearbyConnectionService.NearbyStatus.IN_PROGRESS) {
-                    stopDiscovery()
-                    stopAdvertising()
-                    _uiState.update { it.copy(showBottomSheet = false) }
-                }
-            }
-
-            is MainEvent.ChangeMode -> {
-                if (event.index == 0) {
-                    stopAdvertising()
-                    startDiscovery()
-                } else {
-                    stopDiscovery()
-                    startAdvertising()
-                }
-                _uiState.update { it.copy(selectedIndex = event.index) }
+                nearbyService.closePairing()
             }
 
             is MainEvent.Connect -> {
                 nearbyService.requestConnection(event.endpointId)
-                _toastMessage.value = "Intentando conectar..."
-            }
-            is MainEvent.RestartConnection -> {
-                restartConnection()
+                _toastMessage.value = R.string.toast_connecting
             }
 
-
+            MainEvent.RestartSearch -> {
+                nearbyService.startSearchWindow()
+            }
 
             is MainEvent.Disconnect -> {
                 nearbyService.disconnectFromEndpoint(event.endpointId)
-                _toastMessage.value = "Desconectado"
+                _toastMessage.value = R.string.toast_disconnected
+            }
+
+            is MainEvent.Forget -> {
+                nearbyService.forgetPeer(event.peerId)
+            }
+
+            is MainEvent.SetPinned -> {
+                nearbyService.setPinned(event.endpointId, event.pinned)
             }
         }
     }
 
-    // ---------------- NEARBY CONTROL ----------------
-
-    private fun restartConnection(){
-        nearbyService.cleanup()
-        startDiscovery()
-    }
-
-    private fun startDiscovery() {
-        nearbyService.startDiscovery(
-            onSuccess = { _toastMessage.value = "Buscando dispositivos" },
-            onFailure = { _toastMessage.value = "Error en búsqueda" }
-        )
-    }
-
-    private fun stopDiscovery() {
-        nearbyService.stopDiscovery()
-    }
-
-    private fun startAdvertising() {
-        nearbyService.startAdvertising(
-            onSuccess = { _toastMessage.value = "Esperando conexión" },
-            onFailure = { _toastMessage.value = "Error en advertising" }
-        )
-    }
-
-    private fun stopAdvertising() {
-        nearbyService.stopAdvertising()
+    /** Llamado cuando el usuario concede los permisos por primera vez: abre la hoja de conexión. */
+    fun onPermissionsGranted() {
+        nearbyService.openPairingIfIdle()
     }
 
     // ---------------- STATE SYNC ----------------
     private fun observeNearby() {
         viewModelScope.launch {
-            // ✅ Combinar múltiples flows en uno solo
             combine(
                 nearbyService.discoveredEndpoints,
                 nearbyService.connectedEndpoints,
-                nearbyService.nearbyMode
-            ) { discovered, connected, mode ->
-                Triple(discovered, connected, mode)
-            }.collect { (discovered, connected, mode) ->
+                nearbyService.nearbyMode,
+                nearbyService.rememberedPeers.peers,
+                combine(nearbyService.searchEndsAt, nearbyService.pairingOpen, ::Pair)
+            ) { discovered, connected, mode, remembered, (searchEndsAt, pairingOpen) ->
+                MainMenuUiState(
+                    discoveredEndpoints = discovered.map { (id, info) ->
+                        NearbyConnectionService.DiscoveredEndpoint(
+                            endpointId = id,
+                            name = NearbyConnectionService.displayName(info.endpointName),
+                            serviceId = info.serviceId,
+                            fullInfo = info
+                        )
+                    },
+                    connectedEndpoints = connected,
+                    nearbyStatus = mode,
+                    rememberedPeers = remembered,
+                    searchEndsAt = searchEndsAt,
+                    showBottomSheet = pairingOpen
+                )
+            }.collect { next ->
                 _uiState.update { state ->
                     state.copy(
-                        discoveredEndpoints = discovered.map { (id, info) ->
-                            NearbyConnectionService.DiscoveredEndpoint(
-                                endpointId = id,
-                                name = info.endpointName,
-                                serviceId = info.serviceId,
-                                fullInfo = info
-                            )
-                        },
-                        connectedEndpoints = connected,
-                        nearbyStatus = mode,
-                        endpointName = nearbyService.endpoint
+                        discoveredEndpoints = next.discoveredEndpoints,
+                        connectedEndpoints = next.connectedEndpoints,
+                        nearbyStatus = next.nearbyStatus,
+                        rememberedPeers = next.rememberedPeers,
+                        searchEndsAt = next.searchEndsAt,
+                        showBottomSheet = next.showBottomSheet
                     )
                 }
             }
@@ -142,17 +118,9 @@ class ViewModelApp @Inject constructor(private val nearbyService: NearbyConnecti
     }
 
     // ---------------- DIALOG ACTIONS ----------------
-    fun acceptConnection(endpointId: String) {
-        nearbyService.acceptConnection(endpointId)
-
+    fun acceptConnection(endpointId: String, remember: Boolean) {
+        nearbyService.acceptConnection(endpointId, remember)
     }
-    fun sendConnectionSignal(endpointId: String,signal: NearbyConnectionService.ConnectionSignalsTypes){
-        nearbyService.sendCallSignal(endpointId,signal)
-    }
-    fun clearConnectionSignalReceived(){
-        nearbyService.clearIncomingCallSignal()
-    }
-
     fun rejectConnection(endpointId: String) {
         nearbyService.rejectConnection(endpointId)
     }
@@ -163,10 +131,5 @@ class ViewModelApp @Inject constructor(private val nearbyService: NearbyConnecti
 
     fun clearToastMessage() {
         _toastMessage.value = null
-    }
-
-    override fun onCleared() {
-        super.onCleared()
-        nearbyService.cleanup()
     }
 }
