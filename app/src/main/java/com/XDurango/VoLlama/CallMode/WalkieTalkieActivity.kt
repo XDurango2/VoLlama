@@ -1,6 +1,7 @@
 package com.XDurango.VoLlama.CallMode
 
 import android.Manifest
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.view.WindowManager
@@ -44,10 +45,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.XDurango.VoLlama.AppLanguage
 import com.XDurango.VoLlama.Nearby.NearbyConnectionService
+import com.XDurango.VoLlama.R
 import com.XDurango.VoLlama.ui.theme.VoLlamaTheme
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.Dispatchers
@@ -60,6 +64,10 @@ class WalkieTalkieActivity : ComponentActivity() {
 
     @Inject
     lateinit var nearbyService: NearbyConnectionService
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLanguage.wrap(newBase))
+    }
 
     @RequiresPermission(Manifest.permission.RECORD_AUDIO)
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -182,9 +190,9 @@ fun WalkieTalkieScreen(
 
                 Text(
                     text = when {
-                        endReason == CallEndReason.REJECTED -> "Solicitud rechazada"
-                        isConnecting                        -> "Llamando..."
-                        else                                -> "Walkie-Talkie • $endpointId"
+                        endReason == CallEndReason.REJECTED -> stringResource(R.string.request_declined)
+                        isConnecting                        -> stringResource(R.string.calling)
+                        else                                -> stringResource(R.string.walkie_with_id, endpointId)
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = when (endReason) {
@@ -215,10 +223,10 @@ fun WalkieTalkieScreen(
             ) {
                 Text(
                     text = when {
-                        isConnecting                 -> "Esperando respuesta..."
-                        walkieUiState.isTransmitting -> "Transmitiendo..."
-                        walkieUiState.isReceiving    -> "Recibiendo..."
-                        else                         -> "Mantén para hablar"
+                        isConnecting                 -> stringResource(R.string.waiting_for_answer)
+                        walkieUiState.isTransmitting -> stringResource(R.string.transmitting)
+                        walkieUiState.isReceiving    -> stringResource(R.string.receiving)
+                        else                         -> stringResource(R.string.hold_to_talk)
                     },
                     style = MaterialTheme.typography.titleMedium,
                     color = when {
@@ -249,7 +257,7 @@ fun WalkieTalkieScreen(
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Mic,
-                        contentDescription = "Hablar",
+                        contentDescription = stringResource(R.string.talk),
                         modifier = Modifier.size(72.dp),
                         tint = Color.White
                     )
@@ -268,7 +276,7 @@ fun WalkieTalkieScreen(
                 ) {
                     CallControlButton(
                         icon = Icons.Outlined.VolumeUp,
-                        label = "Altavoz",
+                        label = stringResource(R.string.speaker),
                         isActive = callUiState.isSpeakerOn,
                         activeColor = Color(0xFF4CAF50),
                         onClick = { viewModel.onCallEvent(CallEvent.ToggleSpeaker) }
@@ -284,7 +292,7 @@ fun WalkieTalkieScreen(
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = Icons.TwoTone.CallEnd,
-                            contentDescription = "Finalizar",
+                            contentDescription = stringResource(R.string.end),
                             modifier = Modifier.size(36.dp),
                             tint = Color.White
                         )

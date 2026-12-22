@@ -1,3 +1,90 @@
 <resources>
-    <string name="app_name">VoLlama</string>
+    <string name="app_name" translatable="false">VoLlama</string>
+    <string name="app_title" translatable="false">VoLlama - Voice Chat</string>
+
+    <!-- Language menu -->
+    <string name="language">Idioma</string>
+    <string name="language_system">Idioma del sistema</string>
+    <string name="language_english" translatable="false">English</string>
+    <string name="language_spanish" translatable="false">Español</string>
+
+    <!-- Main screen -->
+    <string name="start_connection">Iniciar conexión</string>
+    <string name="connected_devices">Dispositivos Conectados</string>
+    <string name="no_connected_devices">No hay dispositivos conectados</string>
+    <string name="tap_plus_to_start">Presiona el botón + para comenzar</string>
+    <string name="connected_with_id">Conectado • %1$s</string>
+    <string name="disconnect">Desconectar</string>
+    <string name="walkie">Walkie</string>
+    <string name="call">Llamar</string>
+    <string name="connect">Conectar</string>
+
+    <!-- Connect sheet -->
+    <string name="ready_to_connect">¡Estás listo para conectarte!</string>
+    <string name="mode_discover">Quiero conectarme!</string>
+    <string name="mode_advertise">Espero una conexión</string>
+    <string name="available_devices">Dispositivos disponibles (%1$d)</string>
+    <string name="restart_search">Reiniciar Búsqueda</string>
+    <string name="you_appear_as">apareces como %1$s</string>
+    <string name="searching_for_devices">Buscando dispositivos...</string>
+    <string name="waiting_for_connection">Esperando que alguien se conecte...</string>
+    <string name="others_can_see_you">Otros dispositivos pueden verte ahora</string>
+
+    <!-- Status messages -->
+    <string name="toast_connecting">Intentando conectar...</string>
+    <string name="toast_disconnected">Desconectado</string>
+    <string name="toast_searching">Buscando dispositivos</string>
+    <string name="toast_search_error">Error en búsqueda</string>
+    <string name="toast_waiting">Esperando conexión</string>
+    <string name="toast_advertise_error">Error en advertising</string>
+
+    <!-- Connection request dialog -->
+    <string name="connection_request">Solicitud de conexión</string>
+    <string name="verification_code">Código de verificación: %1$s</string>
+    <plurals name="request_expires_in">
+        <item quantity="one">La solicitud expirará en %1$d segundo</item>
+        <item quantity="many">La solicitud expirará en %1$d segundos</item>
+        <item quantity="other">La solicitud expirará en %1$d segundos</item>
+    </plurals>
+    <string name="decline">Rechazar</string>
+    <string name="accept">Aceptar</string>
+    <string name="ok">Aceptar</string>
+
+    <!-- Incoming call dialog -->
+    <string name="walkie_request">Solicitud de Walkie-Talkie</string>
+    <string name="call_request">Solicitud de llamada</string>
+    <string name="walkie_request_message">%1$s quiere iniciar un Walkie-Talkie contigo, ¿deseas aceptar?</string>
+    <string name="call_request_message">%1$s intenta iniciar una llamada contigo, ¿deseas aceptarla?</string>
+    <string name="accept_call">Aceptar llamada</string>
+
+    <!-- Connection error dialog -->
+    <string name="something_went_wrong">Hubo un Problema</string>
+    <string name="connection_declined">Conexión Rechazada</string>
+    <string name="connection_error">Hubo un error de conexión, intente nuevamente</string>
+    <string name="unknown_error">Error desconocido</string>
+
+    <!-- Call screen -->
+    <string name="calling">Llamando...</string>
+    <string name="call_declined">Llamada rechazada</string>
+    <string name="in_call_with_id">Llamada en curso • %1$s</string>
+    <string name="muted">Silenciado</string>
+    <string name="mute">Silenciar</string>
+    <string name="speaker">Altavoz</string>
+    <string name="add">Añadir</string>
+    <string name="end_call">Finalizar llamada</string>
+
+    <!-- Walkie-talkie screen -->
+    <string name="request_declined">Solicitud rechazada</string>
+    <string name="walkie_with_id">Walkie-Talkie • %1$s</string>
+    <string name="waiting_for_answer">Esperando respuesta...</string>
+    <string name="transmitting">Transmitiendo...</string>
+    <string name="receiving">Recibiendo...</string>
+    <string name="hold_to_talk">Mantén para hablar</string>
+    <string name="talk">Hablar</string>
+    <string name="end">Finalizar</string>
+
+    <!-- Call notification -->
+    <string name="call_channel_name">Llamada en curso</string>
+    <string name="call_channel_description">Activo mientras hay una llamada de voz</string>
+    <string name="call_in_progress">Llamada en curso</string>
 </resources>
