@@ -4,12 +4,16 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.viewModelScope
+import com.XDurango.VoLlama.CallMode.CallSession
+import com.XDurango.VoLlama.CallMode.CallState
 import com.XDurango.VoLlama.Nearby.NearbyConnectionService
 import com.XDurango.VoLlama.R
 import com.google.android.gms.nearby.connection.ConnectionInfo
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.job
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -19,12 +23,23 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @HiltViewModel
-class ViewModelApp @Inject constructor(private val nearbyService: NearbyConnectionService, application: Application) : AndroidViewModel(application) {
+class ViewModelApp @Inject constructor(
+    private val nearbyService: NearbyConnectionService,
+    callSession: CallSession,
+    application: Application
+) : AndroidViewModel(application) {
 
 
     // ---------------- UI STATE ----------------
     private val _uiState = MutableStateFlow(MainMenuUiState(endpointName = nearbyService.displayName))
     val uiState = _uiState.asStateFlow()
+
+    /** Llamada en curso fuera de la pantalla de llamada, o null. Una llamada entrante sin contestar no cuenta. */
+    val ongoingCall: StateFlow<OngoingCall?> =
+        combine(callSession.callState, callSession.callUiState) { state, ui ->
+            if (state == CallState.IDLE || state == CallState.ENDED || state == CallState.RINGING) null
+            else OngoingCall(state, ui)
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     // ---------------- ONE-SHOT EVENTS ----------------
     private val _toastMessage = MutableStateFlow<Int?>(null)

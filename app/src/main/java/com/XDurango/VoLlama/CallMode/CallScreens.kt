@@ -7,10 +7,12 @@ import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.activity.addCallback
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.lifecycleScope
 import com.XDurango.VoLlama.AppLanguage
+import com.XDurango.VoLlama.MainActivity
 import com.XDurango.VoLlama.R
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -86,6 +88,15 @@ abstract class BaseCallActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         showOverLockScreen(turnScreenOn = false)
+        // Atrás vuelve al menú principal sin colgar; la llamada sigue en segundo plano.
+        onBackPressedDispatcher.addCallback(this) {
+            startActivity(
+                Intent(this@BaseCallActivity, MainActivity::class.java).addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                )
+            )
+            finish()
+        }
         if (savedInstanceState == null) {
             startService(Intent(this, CallAudioService::class.java))
             CallScreens.handle(intent, session, isWalkieScreen)

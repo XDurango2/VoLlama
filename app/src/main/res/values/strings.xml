@@ -95,6 +95,11 @@
     <string name="talk">Hablar</string>
     <string name="end">Finalizar</string>
 
+    <!-- Return to call -->
+    <string name="return_to_call">Volver a la llamada</string>
+    <string name="return_to_walkie">Volver al walkie-talkie</string>
+    <string name="walkie_in_progress">Walkie-talkie en curso</string>
+
     <!-- Call notification -->
     <string name="call_channel_name">Llamada en curso</string>
     <string name="call_channel_description">Activo mientras hay una llamada de voz</string>

@@ -2,7 +2,6 @@ package com.XDurango.VoLlama.CallMode
 
 import android.os.Bundle
 import android.view.WindowManager
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -60,8 +59,6 @@ class WalkieTalkieActivity : BaseCallActivity() {
             VoLlamaTheme {
                 val callState by session.callState.collectAsState()
                 val callUiState by session.callUiState.collectAsState()
-
-                BackHandler { session.hangUp() }
 
                 WalkieTalkieScreen(
                     session = session,

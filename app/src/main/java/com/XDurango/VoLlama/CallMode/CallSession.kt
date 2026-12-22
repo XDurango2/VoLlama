@@ -409,6 +409,7 @@ class CallSession @Inject constructor(
         if (callTimerJob?.isActive == true) return
         callTimerJob = scope.launch {
             val start = System.currentTimeMillis()
+            _callUiState.update { it.copy(callStartedAt = start) }
             while (isActive) {
                 _callUiState.update { it.copy(callDuration = System.currentTimeMillis() - start) }
                 delay(1000)
@@ -435,6 +436,8 @@ data class CallUiState(
     val isMuted: Boolean = false,
     val isSpeakerOn: Boolean = false,
     val callDuration: Long = 0L,
+    /** `System.currentTimeMillis()` al conectar la llamada, o null si aún no conecta. */
+    val callStartedAt: Long? = null,
     val reconnectMillisLeft: Long? = null,
     val endReason: CallEndReason? = null
 )

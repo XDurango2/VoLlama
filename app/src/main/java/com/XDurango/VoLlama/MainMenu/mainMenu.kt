@@ -1,5 +1,7 @@
 package com.XDurango.VoLlama.MainMenu
 
+import com.XDurango.VoLlama.CallMode.CallState
+import com.XDurango.VoLlama.CallMode.CallUiState
 import com.XDurango.VoLlama.Nearby.NearbyConnectionService
 import com.XDurango.VoLlama.Nearby.RememberedPeers
 import com.google.android.gms.nearby.connection.ConnectionInfo
@@ -53,6 +55,8 @@ data class KnownDevice(
 )
 
 data class CallRequest(val peerId: String, val name: String, val walkie: Boolean)
+
+data class OngoingCall(val state: CallState, val ui: CallUiState)
 
 
 sealed interface MainEvent {

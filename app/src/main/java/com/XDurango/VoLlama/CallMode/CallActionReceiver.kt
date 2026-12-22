@@ -8,7 +8,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.components.SingletonComponent
 
-/** Botón "Rechazar" de la notificación de llamada entrante. */
+/** Botones "Rechazar" de la llamada entrante y "Colgar" de la llamada en curso. */
 class CallActionReceiver : BroadcastReceiver() {
 
     @EntryPoint
@@ -18,15 +18,17 @@ class CallActionReceiver : BroadcastReceiver() {
     }
 
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action == ACTION_DECLINE) {
-            EntryPointAccessors
-                .fromApplication(context.applicationContext, CallSessionEntryPoint::class.java)
-                .callSession()
-                .decline()
+        val session = EntryPointAccessors
+            .fromApplication(context.applicationContext, CallSessionEntryPoint::class.java)
+            .callSession()
+        when (intent.action) {
+            ACTION_DECLINE -> session.decline()
+            ACTION_HANG_UP -> session.hangUp()
         }
     }
 
     companion object {
         const val ACTION_DECLINE = "com.XDurango.VoLlama.action.DECLINE"
+        const val ACTION_HANG_UP = "com.XDurango.VoLlama.action.HANG_UP"
     }
 }

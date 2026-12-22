@@ -180,9 +180,9 @@ class NearbyConnectionService(private val context: Context) {
         startSearchWindow()
     }
 
-    /** Abre la hoja de conexión solo si no hay ninguna conexión. */
+    /** Abre la hoja de conexión solo si no hay ninguna conexión ni llamada. */
     fun openPairingIfIdle() {
-        if (_connectedEndpoints.value.isEmpty()) openPairing()
+        if (_connectedEndpoints.value.isEmpty() && !callActive) openPairing()
     }
 
     /** Cierra la hoja de conexión: deja de anunciar y de buscar. */

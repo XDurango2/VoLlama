@@ -73,6 +73,8 @@ import com.XDurango.VoLlama.AppLanguage
 import com.XDurango.VoLlama.AppPermissions
 import com.XDurango.VoLlama.R
 import com.XDurango.VoLlama.CallMode.CallScreens
+import com.XDurango.VoLlama.CallMode.callStatusText
+import com.XDurango.VoLlama.CallMode.formatDuration
 import com.XDurango.VoLlama.Nearby.NearbyConnectionService
 import com.google.android.gms.nearby.connection.ConnectionInfo
 import androidx.compose.animation.core.LinearEasing
@@ -643,6 +645,42 @@ fun ModalBottom(
     }
 }
 
+private val ReturnToCallGreen = Color(0xFF1E8E3E)
+
+/** Barra verde "Volver a la llamada", como la del marcador de Android. */
+@Composable
+fun ReturnToCallBar(call: OngoingCall, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val ui = call.ui
+    val status = callStatusText(call.state, ui, formatDuration(ui.callDuration))
+    Surface(
+        onClick = onClick,
+        modifier = modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        color = ReturnToCallGreen,
+        contentColor = Color.White
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = if (ui.isWalkie) Icons.Outlined.ConnectWithoutContact else Icons.Outlined.Phone,
+                contentDescription = null
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    stringResource(if (ui.isWalkie) R.string.return_to_walkie else R.string.return_to_call),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(ui.peerName, style = MaterialTheme.typography.bodyMedium)
+            }
+            Text(status, style = MaterialTheme.typography.titleMedium)
+        }
+    }
+}
+
 @Composable
 private fun LanguageMenu() {
     val context = LocalContext.current
@@ -749,12 +787,23 @@ fun MainMenuScreen(
         )
     }
 
+    val ongoingCall by viewModel.ongoingCall.collectAsState()
+
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.app_title)) },
-                actions = { LanguageMenu() }
-            )
+            Column {
+                TopAppBar(
+                    title = { Text(stringResource(R.string.app_title)) },
+                    actions = { LanguageMenu() }
+                )
+                ongoingCall?.let { call ->
+                    ReturnToCallBar(
+                        call = call,
+                        onClick = { context.startActivity(CallScreens.showIntent(context, call.ui.isWalkie)) },
+                        modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp)
+                    )
+                }
+            }
         },
         floatingActionButton = {
             ExtendedFloatingActionButton(

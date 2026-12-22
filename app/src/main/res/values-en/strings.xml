@@ -89,6 +89,11 @@
     <string name="talk">Talk</string>
     <string name="end">End</string>
 
+    <!-- Return to call -->
+    <string name="return_to_call">Return to call</string>
+    <string name="return_to_walkie">Return to walkie-talkie</string>
+    <string name="walkie_in_progress">Walkie-talkie in progress</string>
+
     <!-- Call notification -->
     <string name="call_channel_name">Ongoing call</string>
     <string name="call_channel_description">Shown while a voice call is active</string>

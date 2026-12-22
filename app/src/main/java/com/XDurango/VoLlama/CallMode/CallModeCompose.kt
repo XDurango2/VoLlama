@@ -42,7 +42,6 @@ import dagger.hilt.android.AndroidEntryPoint
 import android.os.PowerManager
 import androidx.compose.ui.res.stringResource
 import com.XDurango.VoLlama.R
-import androidx.activity.compose.BackHandler
 @AndroidEntryPoint
 class CallModeActivity : BaseCallActivity() {
 
@@ -64,8 +63,6 @@ class CallModeActivity : BaseCallActivity() {
             VoLlamaTheme {
                 val callState by session.callState.collectAsState()
                 val callUiState by session.callUiState.collectAsState()
-
-                BackHandler { session.hangUp() }
 
                 LaunchedEffect(callState) {
                     if (callState == CallState.IN_CALL) {
