@@ -8,7 +8,9 @@ import com.XDurango.VoLlama.Nearby.NearbyConnectionService
 import com.XDurango.VoLlama.R
 import com.google.android.gms.nearby.connection.ConnectionInfo
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.job
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
@@ -27,6 +29,16 @@ class ViewModelApp @Inject constructor(private val nearbyService: NearbyConnecti
     // ---------------- ONE-SHOT EVENTS ----------------
     private val _toastMessage = MutableStateFlow<Int?>(null)
     val toastMessage: StateFlow<Int?> = _toastMessage.asStateFlow()
+
+    /** Llamada lista para abrir: el teléfono ya está conectado. */
+    private val _openCall = MutableStateFlow<CallRequest?>(null)
+    val openCall: StateFlow<CallRequest?> = _openCall.asStateFlow()
+
+    /** Nombre del teléfono al que no se pudo conectar. */
+    private val _unreachable = MutableStateFlow<String?>(null)
+    val unreachable: StateFlow<String?> = _unreachable.asStateFlow()
+
+    private var connectJob: Job? = null
 
     val showConnectionDialog: LiveData<Pair<String, ConnectionInfo>?> =
         nearbyService.showConnectionDialog
@@ -69,7 +81,49 @@ class ViewModelApp @Inject constructor(private val nearbyService: NearbyConnecti
             is MainEvent.SetPinned -> {
                 nearbyService.setPinned(event.endpointId, event.pinned)
             }
+
+            is MainEvent.CallPeer -> callPeer(event.peerId, event.name, event.walkie)
+
+            MainEvent.CancelConnecting -> {
+                connectJob?.cancel()
+                connectJob = null
+                _uiState.update { it.copy(connectingPeerId = null) }
+            }
         }
+    }
+
+    /** Si el teléfono no está conectado, se conecta primero y la llamada se abre al conectar. */
+    private fun callPeer(peerId: String, name: String, walkie: Boolean) {
+        connectJob?.cancel()
+        if (nearbyService.endpointForPeer(peerId) != null) {
+            _uiState.update { it.copy(connectingPeerId = null) }
+            _openCall.value = CallRequest(peerId, name, walkie)
+            return
+        }
+        _uiState.update { it.copy(connectingPeerId = peerId, connectingWalkie = walkie) }
+        connectJob = viewModelScope.launch {
+            val job = coroutineContext.job
+            try {
+                if (nearbyService.dial(peerId) != null) {
+                    _openCall.value = CallRequest(peerId, name, walkie)
+                } else {
+                    _unreachable.value = name
+                }
+            } finally {
+                if (connectJob === job) {
+                    connectJob = null
+                    _uiState.update { it.copy(connectingPeerId = null) }
+                }
+            }
+        }
+    }
+
+    fun clearOpenCall() {
+        _openCall.value = null
+    }
+
+    fun clearUnreachable() {
+        _unreachable.value = null
     }
 
     /** Llamado cuando el usuario concede los permisos por primera vez: abre la hoja de conexión. */

@@ -20,8 +20,39 @@ data class MainMenuUiState(
     val rememberedPeers: List<RememberedPeers.Peer> = emptyList(),
 
     val nearbyStatus: NearbyConnectionService.NearbyStatus =
-        NearbyConnectionService.NearbyStatus.IDLE
+        NearbyConnectionService.NearbyStatus.IDLE,
+
+    /** Teléfono al que se está conectando para llamar, o null. */
+    val connectingPeerId: String? = null,
+    val connectingWalkie: Boolean = false
+) {
+    /** Los teléfonos recordados (conectados o no) y luego los conectados sin recordar. */
+    val knownDevices: List<KnownDevice>
+        get() {
+            val connected = connectedEndpoints.associate { (endpointId, info) ->
+                NearbyConnectionService.peerId(info.endpointName) to
+                    (endpointId to NearbyConnectionService.displayName(info.endpointName))
+            }
+            val remembered = rememberedPeers.map { peer ->
+                KnownDevice(peer.id, connected[peer.id]?.second ?: peer.name, connected[peer.id]?.first, remembered = true)
+            }
+            val rememberedIds = rememberedPeers.map { it.id }.toSet()
+            val others = connected.filterKeys { it !in rememberedIds }.map { (peerId, ep) ->
+                KnownDevice(peerId, ep.second, ep.first, remembered = false)
+            }
+            return remembered + others
+        }
+}
+
+data class KnownDevice(
+    val peerId: String,
+    val name: String,
+    /** null si no está conectado. */
+    val endpointId: String?,
+    val remembered: Boolean
 )
+
+data class CallRequest(val peerId: String, val name: String, val walkie: Boolean)
 
 
 sealed interface MainEvent {
@@ -37,4 +68,8 @@ sealed interface MainEvent {
     data class Forget(val peerId: String) : MainEvent
 
     data class SetPinned(val endpointId: String, val pinned: Boolean) : MainEvent
+
+    data class CallPeer(val peerId: String, val name: String, val walkie: Boolean) : MainEvent
+
+    data object CancelConnecting : MainEvent
 }

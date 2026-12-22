@@ -75,8 +75,17 @@ import com.XDurango.VoLlama.R
 import com.XDurango.VoLlama.CallMode.CallScreens
 import com.XDurango.VoLlama.Nearby.NearbyConnectionService
 import com.google.android.gms.nearby.connection.ConnectionInfo
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.rotate
 import kotlinx.coroutines.delay
 import androidx.compose.ui.window.Dialog
 import androidx.compose.material3.Surface
@@ -333,20 +342,51 @@ fun DiscoveredDeviceCard(
     }
 }
 
+private val StatusGreen = Color(0xFF4CAF50)
+private val StatusYellow = Color(0xFFFFC107)
+private val StatusRed = Color(0xFFE53935)
+
+/** Un resplandor amarillo que da vueltas por el borde mientras [active]. */
 @Composable
-fun ConnectedDeviceCard(
-    endpointName: String,
-    endpointId: String,
+private fun Modifier.connectingBorder(active: Boolean, shape: Shape): Modifier {
+    // Siempre deja el espacio del borde para que la tarjeta no cambie de tamaño al conectar.
+    if (!active) return this.padding(3.dp)
+    val angle by rememberInfiniteTransition(label = "connectingBorder").animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(tween(1400, easing = LinearEasing)),
+        label = "angle"
+    )
+    val brush = Brush.sweepGradient(listOf(Color.Transparent, Color.Transparent, StatusYellow, Color.Transparent))
+    return this
+        .clip(shape)
+        .drawBehind { rotate(angle) { drawCircle(brush, radius = size.maxDimension) } }
+        .padding(3.dp)
+}
+
+enum class DeviceStatus { CONNECTED, CONNECTING, NOT_CONNECTED }
+
+@Composable
+fun KnownDeviceCard(
+    name: String,
+    endpointId: String?,
+    status: DeviceStatus,
+    connectingWalkie: Boolean,
     onCallMode: () -> Unit,
     onWalkieTalkieMode: () -> Unit,
+    onCancelConnecting: () -> Unit,
     onDisconnect: () -> Unit,
     isPinned: Boolean,
     onTogglePin: () -> Unit
 ) {
+    val connecting = status == DeviceStatus.CONNECTING
+    val shape = CardDefaults.elevatedShape
     ElevatedCard(
         modifier = Modifier
+            .padding(vertical = 8.dp)
             .fillMaxWidth()
-            .padding(vertical = 8.dp),
+            .connectingBorder(connecting, shape),
+        shape = shape,
         colors = CardDefaults.elevatedCardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
         ),
@@ -366,7 +406,7 @@ fun ConnectedDeviceCard(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = endpointName,
+                        text = name,
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold
                     )
@@ -377,11 +417,22 @@ fun ConnectedDeviceCard(
                         Box(
                             modifier = Modifier
                                 .size(8.dp)
-                                .background(Color(0xFF4CAF50), shape = CircleShape)
+                                .background(
+                                    when (status) {
+                                        DeviceStatus.CONNECTED -> StatusGreen
+                                        DeviceStatus.CONNECTING -> StatusYellow
+                                        DeviceStatus.NOT_CONNECTED -> StatusRed
+                                    },
+                                    shape = CircleShape
+                                )
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = stringResource(R.string.connected_with_id, endpointId),
+                            text = when (status) {
+                                DeviceStatus.CONNECTED -> stringResource(R.string.connected_with_id, endpointId ?: "")
+                                DeviceStatus.CONNECTING -> stringResource(R.string.connecting_status)
+                                DeviceStatus.NOT_CONNECTED -> stringResource(R.string.not_connected)
+                            },
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -403,13 +454,15 @@ fun ConnectedDeviceCard(
                     )
                 }
 
-                IconButton(
-                    onClick = onDisconnect,
-                    colors = IconButtonDefaults.iconButtonColors(
-                        contentColor = MaterialTheme.colorScheme.error
-                    )
-                ) {
-                    Icon(Icons.Default.Close, contentDescription = stringResource(R.string.disconnect))
+                if (status == DeviceStatus.CONNECTED) {
+                    IconButton(
+                        onClick = onDisconnect,
+                        colors = IconButtonDefaults.iconButtonColors(
+                            contentColor = MaterialTheme.colorScheme.error
+                        )
+                    ) {
+                        Icon(Icons.Default.Close, contentDescription = stringResource(R.string.disconnect))
+                    }
                 }
             }
 
@@ -418,34 +471,44 @@ fun ConnectedDeviceCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                FilledTonalButton(
-                    onClick = onWalkieTalkieMode,
-                    modifier = Modifier.weight(1f),
-                    shape = MaterialTheme.shapes.medium,
-                    contentPadding = PaddingValues(vertical = 12.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.ConnectWithoutContact,
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(stringResource(R.string.walkie))
+                if (connecting && connectingWalkie) {
+                    CancelConnectingButton(onCancelConnecting, Modifier.weight(1f))
+                } else {
+                    FilledTonalButton(
+                        onClick = onWalkieTalkieMode,
+                        enabled = !connecting,
+                        modifier = Modifier.weight(1f),
+                        shape = MaterialTheme.shapes.medium,
+                        contentPadding = PaddingValues(vertical = 12.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.ConnectWithoutContact,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(stringResource(R.string.walkie))
+                    }
                 }
 
-                Button(
-                    onClick = onCallMode,
-                    modifier = Modifier.weight(1f),
-                    shape = MaterialTheme.shapes.medium,
-                    contentPadding = PaddingValues(vertical = 12.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Phone,
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(stringResource(R.string.call))
+                if (connecting && !connectingWalkie) {
+                    CancelConnectingButton(onCancelConnecting, Modifier.weight(1f))
+                } else {
+                    Button(
+                        onClick = onCallMode,
+                        enabled = !connecting,
+                        modifier = Modifier.weight(1f),
+                        shape = MaterialTheme.shapes.medium,
+                        contentPadding = PaddingValues(vertical = 12.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Phone,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(stringResource(R.string.call))
+                    }
                 }
             }
         }
@@ -453,43 +516,16 @@ fun ConnectedDeviceCard(
 }
 
 @Composable
-fun RememberedPeerRow(
-    name: String,
-    isConnected: Boolean,
-    onCall: () -> Unit,
-    onWalkie: () -> Unit,
-    onForget: () -> Unit
-) {
-    ElevatedCard(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Text(
-                    text = stringResource(
-                        if (isConnected) R.string.remembered_connected else R.string.remembered_waiting
-                    ),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            IconButton(onClick = onWalkie) {
-                Icon(Icons.Outlined.ConnectWithoutContact, contentDescription = stringResource(R.string.walkie))
-            }
-            IconButton(
-                onClick = onCall,
-                colors = IconButtonDefaults.iconButtonColors(contentColor = MaterialTheme.colorScheme.primary)
-            ) {
-                Icon(Icons.Outlined.Phone, contentDescription = stringResource(R.string.call))
-            }
-            TextButton(onClick = onForget) {
-                Text(stringResource(R.string.forget))
-            }
-        }
+private fun CancelConnectingButton(onClick: () -> Unit, modifier: Modifier) {
+    OutlinedButton(
+        onClick = onClick,
+        modifier = modifier,
+        shape = MaterialTheme.shapes.medium,
+        contentPadding = PaddingValues(vertical = 12.dp)
+    ) {
+        Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(20.dp))
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(stringResource(R.string.cancel))
     }
 }
 
@@ -686,6 +722,22 @@ fun MainMenuScreen(
         }
     }
 
+    val openCall by viewModel.openCall.collectAsState()
+    LaunchedEffect(openCall) {
+        openCall?.let {
+            viewModel.clearOpenCall()
+            context.startActivity(CallScreens.dialIntent(context, it.peerId, it.name, it.walkie))
+        }
+    }
+
+    val unreachable by viewModel.unreachable.collectAsState()
+    LaunchedEffect(unreachable) {
+        unreachable?.let { name ->
+            snackbarHostState.showSnackbar(context.getString(R.string.couldnt_reach, name))
+            viewModel.clearUnreachable()
+        }
+    }
+
     // ---------- ERROR DIALOG ----------
     if (
         state.nearbyStatus == NearbyConnectionService.NearbyStatus.REJECTED ||
@@ -714,9 +766,7 @@ fun MainMenuScreen(
         snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { padding ->
 
-        val connectedPeerIds = state.connectedEndpoints.map {
-            NearbyConnectionService.peerId(it.second.endpointName)
-        }.toSet()
+        val knownDevices = state.knownDevices
 
         LazyColumn(
             modifier = Modifier
@@ -725,58 +775,47 @@ fun MainMenuScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            if (state.connectedEndpoints.isNotEmpty()) {
+            if (knownDevices.isNotEmpty()) {
                 item {
                     Text(
-                        stringResource(R.string.connected_devices),
+                        stringResource(R.string.known_devices),
                         style = MaterialTheme.typography.headlineSmall,
                         modifier = Modifier.padding(bottom = 8.dp)
                     )
                 }
             }
 
-            items(
-                items = state.connectedEndpoints.toList(),
-                key = { it.first }
-            ) { pair ->
-                val peerName = NearbyConnectionService.displayName(pair.second.endpointName)
-                val peerId = NearbyConnectionService.peerId(pair.second.endpointName)
-                val isPinned = state.rememberedPeers.any { it.id == peerId }
-                ConnectedDeviceCard(
-                    endpointName = peerName,
-                    endpointId = pair.first,
-                    onCallMode = { dial(peerId, peerName, false) },
-                    onWalkieTalkieMode = { dial(peerId, peerName, true) },
-                    onDisconnect = {
-                        viewModel.onEvent(MainEvent.Disconnect(pair.first))
-                    },
-                    isPinned = isPinned,
+            items(items = knownDevices, key = { it.peerId }) { device ->
+                val endpointId = device.endpointId
+                val status = when {
+                    endpointId != null -> DeviceStatus.CONNECTED
+                    state.connectingPeerId == device.peerId -> DeviceStatus.CONNECTING
+                    else -> DeviceStatus.NOT_CONNECTED
+                }
+                val call: (Boolean) -> Unit = { walkie ->
+                    withPermissions { viewModel.onEvent(MainEvent.CallPeer(device.peerId, device.name, walkie)) }
+                }
+                KnownDeviceCard(
+                    name = device.name,
+                    endpointId = endpointId,
+                    status = status,
+                    connectingWalkie = state.connectingWalkie,
+                    onCallMode = { call(false) },
+                    onWalkieTalkieMode = { call(true) },
+                    onCancelConnecting = { viewModel.onEvent(MainEvent.CancelConnecting) },
+                    onDisconnect = { endpointId?.let { viewModel.onEvent(MainEvent.Disconnect(it)) } },
+                    isPinned = device.remembered,
                     onTogglePin = {
-                        viewModel.onEvent(MainEvent.SetPinned(pair.first, !isPinned))
+                        if (endpointId != null) {
+                            viewModel.onEvent(MainEvent.SetPinned(endpointId, !device.remembered))
+                        } else {
+                            viewModel.onEvent(MainEvent.Forget(device.peerId))
+                        }
                     }
                 )
             }
 
-            if (state.rememberedPeers.isNotEmpty()) {
-                item {
-                    Text(
-                        stringResource(R.string.remembered_phones),
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.padding(top = 16.dp, bottom = 4.dp)
-                    )
-                }
-                items(items = state.rememberedPeers, key = { "remembered-${it.id}" }) { peer ->
-                    RememberedPeerRow(
-                        name = peer.name,
-                        isConnected = peer.id in connectedPeerIds,
-                        onCall = { dial(peer.id, peer.name, false) },
-                        onWalkie = { dial(peer.id, peer.name, true) },
-                        onForget = { viewModel.onEvent(MainEvent.Forget(peer.id)) }
-                    )
-                }
-            }
-
-            if (state.connectedEndpoints.isEmpty() && state.rememberedPeers.isEmpty()) {
+            if (knownDevices.isEmpty()) {
                 item {
                     Column(
                         modifier = Modifier
