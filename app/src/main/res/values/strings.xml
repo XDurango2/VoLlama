@@ -11,6 +11,10 @@
     <!-- Main screen -->
     <string name="start_connection">Iniciar conexión</string>
     <string name="connected_devices">Dispositivos Conectados</string>
+    <string name="remembered_phones">Teléfonos recordados</string>
+    <string name="remembered_connected">Conectado</string>
+    <string name="remembered_waiting">Disponible mientras VoLlama esté abierta en su teléfono</string>
+    <string name="forget">Olvidar</string>
     <string name="no_connected_devices">No hay dispositivos conectados</string>
     <string name="tap_plus_to_start">Presiona el botón + para comenzar</string>
     <string name="connected_with_id">Conectado • %1$s</string>
@@ -18,25 +22,26 @@
     <string name="walkie">Walkie</string>
     <string name="call">Llamar</string>
     <string name="connect">Conectar</string>
+    <string name="connect_and_call">Conectar y llamar</string>
 
     <!-- Connect sheet -->
     <string name="ready_to_connect">¡Estás listo para conectarte!</string>
-    <string name="mode_discover">Quiero conectarme!</string>
-    <string name="mode_advertise">Espero una conexión</string>
-    <string name="available_devices">Dispositivos disponibles (%1$d)</string>
-    <string name="restart_search">Reiniciar Búsqueda</string>
-    <string name="you_appear_as">apareces como %1$s</string>
-    <string name="searching_for_devices">Buscando dispositivos...</string>
-    <string name="waiting_for_connection">Esperando que alguien se conecte...</string>
-    <string name="others_can_see_you">Otros dispositivos pueden verte ahora</string>
+    <string name="open_on_other_phone">Abre VoLlama en el otro teléfono y toca Iniciar conexión allí también.</string>
+    <string name="searching_countdown">Buscando… %1$d:%2$02d</string>
+    <string name="not_searching">Búsqueda terminada</string>
+    <string name="not_searching_desc">Los teléfonos que estén buscando todavía pueden encontrarte.</string>
+    <string name="search_again">Buscar de nuevo</string>
+    <string name="available_devices">Teléfonos cercanos (%1$d)</string>
+    <string name="restart_search">Reiniciar búsqueda</string>
+    <string name="you_appear_as">Apareces como %1$s</string>
+
+    <!-- Remembered phones -->
+    <string name="remember_this_phone">Recordar este teléfono</string>
+    <string name="stop_remembering">Dejar de recordar este teléfono</string>
 
     <!-- Status messages -->
-    <string name="toast_connecting">Intentando conectar...</string>
+    <string name="toast_connecting">Intentando conectar…</string>
     <string name="toast_disconnected">Desconectado</string>
-    <string name="toast_searching">Buscando dispositivos</string>
-    <string name="toast_search_error">Error en búsqueda</string>
-    <string name="toast_waiting">Esperando conexión</string>
-    <string name="toast_advertise_error">Error en advertising</string>
 
     <!-- Connection request dialog -->
     <string name="connection_request">Solicitud de conexión</string>
@@ -52,19 +57,27 @@
 
     <!-- Incoming call dialog -->
     <string name="walkie_request">Solicitud de Walkie-Talkie</string>
-    <string name="call_request">Solicitud de llamada</string>
-    <string name="walkie_request_message">%1$s quiere iniciar un Walkie-Talkie contigo, ¿deseas aceptar?</string>
-    <string name="call_request_message">%1$s intenta iniciar una llamada contigo, ¿deseas aceptarla?</string>
-    <string name="accept_call">Aceptar llamada</string>
+    <string name="call_request">Llamada entrante</string>
+    <string name="answer_call">Contestar</string>
+
+    <!-- Ringing -->
+    <string name="incoming_channel_name">Llamadas entrantes</string>
+    <string name="missed_channel_name">Llamadas perdidas</string>
+    <string name="missed_call_from">Llamada perdida de %1$s</string>
 
     <!-- Connection error dialog -->
-    <string name="something_went_wrong">Hubo un Problema</string>
-    <string name="connection_declined">Conexión Rechazada</string>
+    <string name="something_went_wrong">Hubo un problema</string>
+    <string name="connection_declined">Conexión rechazada</string>
     <string name="connection_error">Hubo un error de conexión, intente nuevamente</string>
     <string name="unknown_error">Error desconocido</string>
 
     <!-- Call screen -->
-    <string name="calling">Llamando...</string>
+    <string name="connecting">Conectando…</string>
+    <string name="calling">Llamando…</string>
+    <string name="reconnecting">Reconectando… %1$s</string>
+    <string name="couldnt_reach">No se pudo contactar a %1$s</string>
+    <string name="no_answer">Sin respuesta</string>
+    <string name="connection_lost">Se perdió la conexión</string>
     <string name="call_declined">Llamada rechazada</string>
     <string name="in_call_with_id">Llamada en curso • %1$s</string>
     <string name="muted">Silenciado</string>
@@ -76,9 +89,9 @@
     <!-- Walkie-talkie screen -->
     <string name="request_declined">Solicitud rechazada</string>
     <string name="walkie_with_id">Walkie-Talkie • %1$s</string>
-    <string name="waiting_for_answer">Esperando respuesta...</string>
-    <string name="transmitting">Transmitiendo...</string>
-    <string name="receiving">Recibiendo...</string>
+    <string name="waiting_for_answer">Esperando respuesta…</string>
+    <string name="transmitting">Transmitiendo…</string>
+    <string name="receiving">Recibiendo…</string>
     <string name="hold_to_talk">Mantén para hablar</string>
     <string name="talk">Hablar</string>
     <string name="end">Finalizar</string>

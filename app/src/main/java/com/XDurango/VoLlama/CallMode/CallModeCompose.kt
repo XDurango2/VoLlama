@@ -1,10 +1,7 @@
 package com.XDurango.VoLlama.CallMode
 
-import android.Manifest
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.annotation.RequiresPermission
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,36 +35,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
-import com.XDurango.VoLlama.AppLanguage
-import com.XDurango.VoLlama.Nearby.NearbyConnectionService
-import com.XDurango.VoLlama.R
 import com.XDurango.VoLlama.ui.theme.VoLlamaTheme
 import dagger.hilt.android.AndroidEntryPoint
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
-import javax.inject.Inject
-import android.content.Context
-import android.content.Intent
 import android.os.PowerManager
+import androidx.compose.ui.res.stringResource
+import com.XDurango.VoLlama.R
 import androidx.activity.compose.BackHandler
 @AndroidEntryPoint
-class CallModeActivity : ComponentActivity() {
+class CallModeActivity : BaseCallActivity() {
 
-    @Inject
-    lateinit var nearbyService: NearbyConnectionService
+    override val isWalkieScreen = false
 
     private var proximityWakeLock: PowerManager.WakeLock? = null
 
-    override fun attachBaseContext(newBase: Context) {
-        super.attachBaseContext(AppLanguage.wrap(newBase))
-    }
-
-    @RequiresPermission(Manifest.permission.RECORD_AUDIO)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val pm = getSystemService(PowerManager::class.java)
@@ -80,46 +62,23 @@ class CallModeActivity : ComponentActivity() {
 
         setContent {
             VoLlamaTheme {
-                val endpointId = intent.getStringExtra("ENDPOINT_ID") ?: ""
-                val endpointName = intent.getStringExtra("ENDPOINT_NAME") ?: ""
-                val isIncoming = intent.getBooleanExtra("IS_INCOMING", false)
-                val viewModel: CallManager = hiltViewModel()
-                val callState by viewModel.callState.collectAsState()
-                val callUiState by viewModel.callUiState.collectAsState()
+                val callState by session.callState.collectAsState()
+                val callUiState by session.callUiState.collectAsState()
 
-                BackHandler { viewModel.onCallEvent(CallEvent.EndCall) }
+                BackHandler { session.hangUp() }
 
                 LaunchedEffect(callState) {
-                    when (callState) {
-                        CallState.IN_CALL ->
-                            proximityWakeLock?.takeIf { !it.isHeld }?.acquire()
-                        CallState.ENDED -> {
-                            proximityWakeLock?.takeIf { it.isHeld }?.release()
-                            stopService(Intent(this@CallModeActivity, CallAudioService::class.java))
-                            delay(if (callUiState.endReason == CallEndReason.REJECTED) 2000L else 500L)
-                            finish()
-                        }
-                        else -> {}
-                    }
-                }
-
-                LaunchedEffect(Unit) {
-                    startService(Intent(this@CallModeActivity, CallAudioService::class.java))
-                    withContext(Dispatchers.IO) {
-                        nearbyService.setCallManager(viewModel)
-                    }
-                    viewModel.initialize(endpointId, endpointName)
-                    if (isIncoming) {
-                        viewModel.onCallEvent(CallEvent.AnswerCall)
+                    if (callState == CallState.IN_CALL) {
+                        proximityWakeLock?.takeIf { !it.isHeld }?.acquire()
                     } else {
-                        viewModel.onCallEvent(CallEvent.StartCall)
+                        proximityWakeLock?.takeIf { it.isHeld }?.release()
                     }
                 }
 
                 CallScreen(
-                    viewModel = viewModel,
-                    endpointId = endpointId,
-                    endpointName = endpointName,
+                    session = session,
+                    endpointId = session.currentEndpointId(),
+                    endpointName = callUiState.peerName,
                     callState = callState,
                     callUiState = callUiState
                 )
@@ -135,7 +94,7 @@ class CallModeActivity : ComponentActivity() {
 
 @Composable
 fun CallScreen(
-    viewModel: CallManager,
+    session: CallSession,
     endpointName: String,
     endpointId: String,
     callState: CallState = CallState.IN_CALL,
@@ -187,15 +146,14 @@ fun CallScreen(
                 )
 
                 Text(
-                    text = when {
-                        callState == CallState.CONNECTING                     -> stringResource(R.string.calling)
-                        callUiState.endReason == CallEndReason.REJECTED       -> stringResource(R.string.call_declined)
-                        else                                                  -> stringResource(R.string.in_call_with_id, endpointId)
-                    },
+                    text = callStatusText(
+                        callState, callUiState, stringResource(R.string.in_call_with_id, endpointId)
+                    ),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = when (callUiState.endReason) {
-                        CallEndReason.REJECTED -> MaterialTheme.colorScheme.error
-                        else                   -> Color.LightGray.copy(alpha = 0.7f)
+                    color = if (callUiState.endReason != null || callState == CallState.RECONNECTING) {
+                        MaterialTheme.colorScheme.error
+                    } else {
+                        Color.LightGray.copy(alpha = 0.7f)
                     }
                 )
 
@@ -229,7 +187,7 @@ fun CallScreen(
                         label = stringResource(if (callUiState.isMuted) R.string.muted else R.string.mute),
                         isActive = callUiState.isMuted,
                         activeColor = MaterialTheme.colorScheme.error,
-                        onClick = { viewModel.onCallEvent(CallEvent.ToggleMute) }
+                        onClick = { session.onCallEvent(CallEvent.ToggleMute) }
                     )
 
                     CallControlButton(
@@ -237,7 +195,7 @@ fun CallScreen(
                         label = stringResource(R.string.speaker),
                         isActive = callUiState.isSpeakerOn,
                         activeColor = Color(0xFF4CAF50),
-                        onClick = { viewModel.onCallEvent(CallEvent.ToggleSpeaker) }
+                        onClick = { session.onCallEvent(CallEvent.ToggleSpeaker) }
                     )
 
                     CallControlButton(
@@ -253,7 +211,7 @@ fun CallScreen(
                     modifier = Modifier.size(80.dp),
                     shape = CircleShape,
                     color = Color(0xFFF44336),
-                    onClick = { viewModel.onCallEvent(CallEvent.EndCall) }
+                    onClick = { session.onCallEvent(CallEvent.EndCall) }
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(

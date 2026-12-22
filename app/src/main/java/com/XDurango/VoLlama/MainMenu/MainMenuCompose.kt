@@ -1,15 +1,9 @@
 package com.XDurango.VoLlama.MainMenu
 
-import android.Manifest
 import android.app.Activity
-import android.content.Context
-import android.content.Intent
-import android.content.pm.PackageManager
-import android.os.Build
-import androidx.activity.compose.ManagedActivityResultLauncher
+import android.os.SystemClock
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.annotation.RequiresApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,31 +25,30 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.outlined.CallReceived
 import androidx.compose.material.icons.outlined.ConnectWithoutContact
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Phone
+import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -74,18 +67,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.XDurango.VoLlama.AppLanguage
+import com.XDurango.VoLlama.AppPermissions
 import com.XDurango.VoLlama.R
-import com.XDurango.VoLlama.CallMode.CallModeActivity
-import com.XDurango.VoLlama.CallMode.WalkieTalkieActivity
+import com.XDurango.VoLlama.CallMode.CallScreens
 import com.XDurango.VoLlama.Nearby.NearbyConnectionService
-import com.XDurango.VoLlama.MainMenu.ViewModelApp
-import com.XDurango.VoLlama.ui.theme.VoLlamaTheme
 import com.google.android.gms.nearby.connection.ConnectionInfo
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -100,7 +88,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import kotlin.time.Duration.Companion.milliseconds
-private const val TIMEOUT_SECONDS = 7
+private const val TIMEOUT_SECONDS = 15
 
 /**
  * Dialog de confirmación de conexión con countdown.
@@ -110,10 +98,11 @@ private const val TIMEOUT_SECONDS = 7
 @Composable
 fun OnConnectionInitiatedDialog(
     info: ConnectionInfo,
-    onConfirmation: () -> Unit,
+    onConfirmation: (remember: Boolean) -> Unit,
     onDismissRequest: () -> Unit,
     onTimeout: () -> Unit = onDismissRequest
 ) {
+    var rememberPhone by remember { mutableStateOf(true) }
     var secondsLeft by remember { mutableIntStateOf(TIMEOUT_SECONDS) }
     var progress by remember { mutableFloatStateOf(1f) }
     var decided by remember { mutableStateOf(false) }
@@ -189,7 +178,7 @@ fun OnConnectionInitiatedDialog(
                 Spacer(modifier = Modifier.height(8.dp))
 
                 Text(
-                    text = info.endpointName,
+                    text = NearbyConnectionService.displayName(info.endpointName),
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Medium
@@ -214,7 +203,17 @@ fun OnConnectionInitiatedDialog(
                     }
                 )
 
-                Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = rememberPhone, onCheckedChange = { rememberPhone = it })
+                    Text(
+                        text = stringResource(R.string.remember_this_phone),
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -242,7 +241,7 @@ fun OnConnectionInitiatedDialog(
                                 decided = true
                                 // Llamar acceptConnection inmediatamente,
                                 // sin pasar por coroutine scope
-                                onConfirmation()
+                                onConfirmation(rememberPhone)
                             }
                         }
                     ) {
@@ -252,52 +251,6 @@ fun OnConnectionInitiatedDialog(
             }
         }
     }
-}
-
-@Preview
-@Composable
-private fun IncomingCallDialogPreview(){
-    VoLlamaTheme {
-        IncomingCallDialog("Google - Pixel 2 XL", onConfirmation = {}, onDismissRequest = {})
-    }
-}
-
-@Composable
-fun IncomingCallDialog(
-    endpointName: String,
-    isWalkieTalkie: Boolean = false,
-    onDismissRequest: () -> Unit,
-    onConfirmation: () -> Unit
-) {
-    AlertDialog(
-        icon = {
-            Icon(
-                if (isWalkieTalkie) Icons.Outlined.ConnectWithoutContact
-                else Icons.Outlined.CallReceived,
-                contentDescription = null
-            )
-        },
-        title = { Text(stringResource(if (isWalkieTalkie) R.string.walkie_request else R.string.call_request)) },
-        text = {
-            Text(
-                stringResource(
-                    if (isWalkieTalkie) R.string.walkie_request_message else R.string.call_request_message,
-                    endpointName
-                )
-            )
-        },
-        onDismissRequest = { onDismissRequest() },
-        confirmButton = {
-            TextButton(onClick = onConfirmation) {
-                Text(stringResource(if (isWalkieTalkie) R.string.accept else R.string.accept_call))
-            }
-        },
-        dismissButton = {
-            Button(onClick = { onDismissRequest() }) {
-                Text(stringResource(R.string.decline))
-            }
-        }
-    )
 }
 
 @Composable
@@ -331,21 +284,21 @@ fun ConnectionErrorDialog(
 @Composable
 fun DiscoveredDeviceCard(
     endpoint: NearbyConnectionService.DiscoveredEndpoint,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    onConnectAndCall: () -> Unit
 ) {
     ElevatedCard(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Column(modifier = Modifier.weight(1f)) {
+            Column {
                 Text(
                     endpoint.name,
                     style = MaterialTheme.typography.titleMedium,
@@ -357,11 +310,24 @@ fun DiscoveredDeviceCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            Button(
-                onClick = onClick,
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)
             ) {
-                Text(stringResource(R.string.connect))
+                OutlinedButton(
+                    onClick = onClick,
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
+                ) {
+                    Text(stringResource(R.string.connect))
+                }
+                Button(
+                    onClick = onConnectAndCall,
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
+                ) {
+                    Icon(Icons.Outlined.Phone, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(stringResource(R.string.connect_and_call))
+                }
             }
         }
     }
@@ -373,7 +339,9 @@ fun ConnectedDeviceCard(
     endpointId: String,
     onCallMode: () -> Unit,
     onWalkieTalkieMode: () -> Unit,
-    onDisconnect: () -> Unit
+    onDisconnect: () -> Unit,
+    isPinned: Boolean,
+    onTogglePin: () -> Unit
 ) {
     ElevatedCard(
         modifier = Modifier
@@ -418,6 +386,21 @@ fun ConnectedDeviceCard(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
+                }
+
+                IconButton(
+                    onClick = onTogglePin,
+                    colors = IconButtonDefaults.iconButtonColors(
+                        contentColor = if (isPinned) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                ) {
+                    Icon(
+                        if (isPinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
+                        contentDescription = stringResource(
+                            if (isPinned) R.string.stop_remembering else R.string.remember_this_phone
+                        )
+                    )
                 }
 
                 IconButton(
@@ -469,16 +452,70 @@ fun ConnectedDeviceCard(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ModalBottom(selectedIndex: Int,
-                endpointName:String,
-                onIndexChange: (Int) -> Unit,
-                discoveredDevices: List<NearbyConnectionService.DiscoveredEndpoint>,
-                onDeviceClick: (String) -> Unit,
-                onRefreshButton: ()-> Unit){
-    val options = listOf(stringResource(R.string.mode_discover), stringResource(R.string.mode_advertise))
-    val deviceCount = discoveredDevices.size
+fun RememberedPeerRow(
+    name: String,
+    isConnected: Boolean,
+    onCall: () -> Unit,
+    onWalkie: () -> Unit,
+    onForget: () -> Unit
+) {
+    ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(
+                    text = stringResource(
+                        if (isConnected) R.string.remembered_connected else R.string.remembered_waiting
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            IconButton(onClick = onWalkie) {
+                Icon(Icons.Outlined.ConnectWithoutContact, contentDescription = stringResource(R.string.walkie))
+            }
+            IconButton(
+                onClick = onCall,
+                colors = IconButtonDefaults.iconButtonColors(contentColor = MaterialTheme.colorScheme.primary)
+            ) {
+                Icon(Icons.Outlined.Phone, contentDescription = stringResource(R.string.call))
+            }
+            TextButton(onClick = onForget) {
+                Text(stringResource(R.string.forget))
+            }
+        }
+    }
+}
+
+private fun secondsUntil(endsAt: Long?): Int =
+    if (endsAt == null) 0
+    else ((endsAt - SystemClock.elapsedRealtime() + 999) / 1000).toInt().coerceAtLeast(0)
+
+/** Contenido de la hoja de conexión: búsqueda de 60 s con cuenta regresiva y teléfonos encontrados. */
+@Composable
+fun ModalBottom(
+    endpointName: String,
+    searchEndsAt: Long?,
+    discoveredDevices: List<NearbyConnectionService.DiscoveredEndpoint>,
+    onDeviceClick: (String) -> Unit,
+    onDeviceCall: (NearbyConnectionService.DiscoveredEndpoint) -> Unit,
+    onSearchAgain: () -> Unit
+) {
+    val searching = searchEndsAt != null
+    var secondsLeft by remember(searchEndsAt) { mutableIntStateOf(secondsUntil(searchEndsAt)) }
+    LaunchedEffect(searchEndsAt) {
+        while (searchEndsAt != null && secondsLeft > 0) {
+            delay(250)
+            secondsLeft = secondsUntil(searchEndsAt)
+        }
+    }
+    val totalSeconds = (NearbyConnectionService.SEARCH_WINDOW_MS / 1000).toInt()
 
     Column(
         modifier = Modifier
@@ -491,104 +528,79 @@ fun ModalBottom(selectedIndex: Int,
             stringResource(R.string.ready_to_connect),
             style = MaterialTheme.typography.headlineSmall
         )
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        SingleChoiceSegmentedButtonRow(
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            options.forEachIndexed { index, label ->
-                SegmentedButton(
-                    shape = SegmentedButtonDefaults.itemShape(
-                        index = index,
-                        count = options.size
-                    ),
-                    onClick = { onIndexChange(index) },
-                    selected = index == selectedIndex,
-                    label = {
-                        Text(label, style = MaterialTheme.typography.bodySmall)
-                    }
-                )
-            }
-        }
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = stringResource(R.string.you_appear_as, endpointName),
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Bold
+        )
+        Text(
+            text = stringResource(R.string.open_on_other_phone),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
 
         Spacer(modifier = Modifier.height(20.dp))
 
-        when (selectedIndex) {
-            0 -> {
-                // Modo Discovery
-                Spacer(modifier = Modifier.height(12.dp))
-                Row(modifier = Modifier.fillMaxWidth(),verticalAlignment = Alignment.Top) {
-                    Text(
-                        text = stringResource(R.string.available_devices, deviceCount),
-                        style = MaterialTheme.typography.titleMedium
-                    )
-
-                    Spacer(modifier = Modifier.weight(1f))
-                    IconButton(onClick = onRefreshButton) {
-                        Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.restart_search))
-                    }
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = stringResource(R.string.available_devices, discoveredDevices.size),
+                style = MaterialTheme.typography.titleMedium
+            )
+            Spacer(modifier = Modifier.weight(1f))
+            if (searching) {
+                IconButton(onClick = onSearchAgain) {
+                    Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.restart_search))
                 }
-                Text(
-                    text = stringResource(R.string.you_appear_as, endpointName),
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Bold
-                )
-                Spacer(modifier = Modifier.height(12.dp))
+            }
+        }
+        Spacer(modifier = Modifier.height(12.dp))
 
-                if (discoveredDevices.isEmpty()) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        LinearProgressIndicator(
-                            modifier = Modifier.fillMaxWidth()
+        if (searching) {
+            LinearProgressIndicator(
+                progress = { secondsLeft / totalSeconds.toFloat() },
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                stringResource(R.string.searching_countdown, secondsLeft / 60, secondsLeft % 60),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            if (discoveredDevices.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(12.dp))
+                LazyColumn(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.heightIn(max = 300.dp)
+                ) {
+                    items(items = discoveredDevices, key = { device -> device.endpointId }) { device ->
+                        DiscoveredDeviceCard(
+                            endpoint = device,
+                            onClick = { onDeviceClick(device.endpointId) },
+                            onConnectAndCall = { onDeviceCall(device) }
                         )
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Text(
-                            stringResource(R.string.searching_for_devices),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                } else {
-                    LazyColumn(
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.heightIn(max = 300.dp)
-                    ) {
-                        items(
-                            items = discoveredDevices,
-                            key = { device -> device.endpointId }
-                        ) { device ->
-                            DiscoveredDeviceCard(
-                                endpoint = device,
-                                onClick = { onDeviceClick(device.endpointId) }
-                            )
-                        }
                     }
                 }
             }
-            1 -> {
-                // Modo Advertising
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    LinearProgressIndicator(
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Text(
-                        stringResource(R.string.waiting_for_connection),
-                        style = MaterialTheme.typography.bodyMedium,
-                        textAlign = TextAlign.Center
-                    )
-                    Text(
-                        stringResource(R.string.others_can_see_you),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center
-                    )
+        } else {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    stringResource(R.string.not_searching),
+                    style = MaterialTheme.typography.titleMedium
+                )
+                Text(
+                    stringResource(R.string.not_searching_desc),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                FilledTonalButton(onClick = onSearchAgain) {
+                    Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(stringResource(R.string.search_again))
                 }
             }
         }
@@ -628,74 +640,41 @@ private fun LanguageMenu() {
     }
 }
 
-@Composable
-private fun rememberPermissionLauncher(
-    onGranted: () -> Unit
-): ManagedActivityResultLauncher<Array<String>, Map<String, Boolean>> {
-
-    return rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions()
-    ) { result ->
-        val allGranted = result.values.all { it }
-        if (allGranted) {
-            onGranted()
-        }
-    }
-}
-
-private fun hasAllPermissions(
-    context: Context,
-    permissions: Array<String>
-): Boolean {
-    return permissions.all {
-        ContextCompat.checkSelfPermission(
-            context,
-            it
-        ) == PackageManager.PERMISSION_GRANTED
-    }
-}
-
-@RequiresApi(Build.VERSION_CODES.TIRAMISU)
-@Composable
-private fun rememberNearbyPermissions(): Array<String> {
-    return remember {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            arrayOf(
-                Manifest.permission.BLUETOOTH_SCAN,
-                Manifest.permission.BLUETOOTH_CONNECT,
-                Manifest.permission.BLUETOOTH_ADVERTISE,
-                Manifest.permission.NEARBY_WIFI_DEVICES,
-                Manifest.permission.RECORD_AUDIO,
-                Manifest.permission.ACCESS_COARSE_LOCATION
-            )
-        } else {
-            arrayOf(
-                Manifest.permission.ACCESS_FINE_LOCATION,
-                Manifest.permission.ACCESS_COARSE_LOCATION,
-                Manifest.permission.RECORD_AUDIO
-            )
-        }
-    }
-}
-
-
-
-@RequiresApi(Build.VERSION_CODES.TIRAMISU)
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MainMenuScreen(
     viewModel: ViewModelApp = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsState()
-    val incomingCall by viewModel.callStatus.collectAsState()
     val toastMessage by viewModel.toastMessage.collectAsState()
-    val permissions = rememberNearbyPermissions()
     val context = LocalContext.current
-    val permissionLauncher = rememberPermissionLauncher(
-        onGranted = {
-            viewModel.onEvent(MainEvent.StartConnection)
+
+    // Acción que espera a que el usuario conceda los permisos.
+    var afterPermissions by remember { mutableStateOf<(() -> Unit)?>(null) }
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) {
+        if (AppPermissions.granted(context, AppPermissions.nearby)) {
+            viewModel.onPermissionsGranted()
+            afterPermissions?.invoke()
         }
-    )
+        afterPermissions = null
+    }
+    val withPermissions: (() -> Unit) -> Unit = { action ->
+        if (AppPermissions.granted(context, AppPermissions.nearby)) {
+            action()
+        } else {
+            afterPermissions = action
+            permissionLauncher.launch(AppPermissions.all)
+        }
+    }
+    LaunchedEffect(Unit) {
+        if (!AppPermissions.granted(context, AppPermissions.all)) permissionLauncher.launch(AppPermissions.all)
+    }
+
+    val dial: (peerId: String, peerName: String, walkie: Boolean) -> Unit = { peerId, peerName, walkie ->
+        withPermissions { context.startActivity(CallScreens.dialIntent(context, peerId, peerName, walkie)) }
+    }
 
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -729,28 +708,24 @@ fun MainMenuScreen(
             ExtendedFloatingActionButton(
                 text = { Text(stringResource(R.string.start_connection)) },
                 icon = { Icon(Icons.Default.Add, null) },
-                onClick = {
-                    if (hasAllPermissions(context ,permissions)) {
-                        viewModel.onEvent(MainEvent.StartConnection)
-                    }else{
-                        permissionLauncher.launch(permissions)
-                    }
-                }
+                onClick = { withPermissions { viewModel.onEvent(MainEvent.StartConnection) } }
             )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { padding ->
 
-        if (state.connectedEndpoints.isNotEmpty()) {
+        val connectedPeerIds = state.connectedEndpoints.map {
+            NearbyConnectionService.peerId(it.second.endpointName)
+        }.toSet()
 
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(padding)
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            if (state.connectedEndpoints.isNotEmpty()) {
                 item {
                     Text(
                         stringResource(R.string.connected_devices),
@@ -758,54 +733,86 @@ fun MainMenuScreen(
                         modifier = Modifier.padding(bottom = 8.dp)
                     )
                 }
+            }
 
-                items(
-                    items = state.connectedEndpoints.toList(),
-                    key = { it.first }
-                ) { pair ->
-                    ConnectedDeviceCard(
-                        endpointName =pair.second.endpointName,
-                        endpointId = pair.first,
-                        onCallMode = {
-                            val intent = Intent(context, CallModeActivity::class.java).apply {
-                                putExtra("ENDPOINT_ID",pair.first)
-                                putExtra("ENDPOINT_NAME", pair.second.endpointName)
-                            }
-                            context.startActivity(intent)
-                        },
-                        onWalkieTalkieMode = {
-                            val intent = Intent(context, WalkieTalkieActivity::class.java).apply {
-                                putExtra("ENDPOINT_ID", pair.first)
-                                putExtra("ENDPOINT_NAME", pair.second.endpointName)
-                            }
-                            context.startActivity(intent)
-                        },
-                        onDisconnect = {
-                            viewModel.onEvent(MainEvent.Disconnect(pair.first))
-                        }
+            items(
+                items = state.connectedEndpoints.toList(),
+                key = { it.first }
+            ) { pair ->
+                val peerName = NearbyConnectionService.displayName(pair.second.endpointName)
+                val peerId = NearbyConnectionService.peerId(pair.second.endpointName)
+                val isPinned = state.rememberedPeers.any { it.id == peerId }
+                ConnectedDeviceCard(
+                    endpointName = peerName,
+                    endpointId = pair.first,
+                    onCallMode = { dial(peerId, peerName, false) },
+                    onWalkieTalkieMode = { dial(peerId, peerName, true) },
+                    onDisconnect = {
+                        viewModel.onEvent(MainEvent.Disconnect(pair.first))
+                    },
+                    isPinned = isPinned,
+                    onTogglePin = {
+                        viewModel.onEvent(MainEvent.SetPinned(pair.first, !isPinned))
+                    }
+                )
+            }
+
+            if (state.rememberedPeers.isNotEmpty()) {
+                item {
+                    Text(
+                        stringResource(R.string.remembered_phones),
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.padding(top = 16.dp, bottom = 4.dp)
+                    )
+                }
+                items(items = state.rememberedPeers, key = { "remembered-${it.id}" }) { peer ->
+                    RememberedPeerRow(
+                        name = peer.name,
+                        isConnected = peer.id in connectedPeerIds,
+                        onCall = { dial(peer.id, peer.name, false) },
+                        onWalkie = { dial(peer.id, peer.name, true) },
+                        onForget = { viewModel.onEvent(MainEvent.Forget(peer.id)) }
                     )
                 }
             }
 
-        } else {
-
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(padding),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        stringResource(R.string.no_connected_devices),
-                        style = MaterialTheme.typography.titleLarge
-                    )
-                    Text(
-                        stringResource(R.string.tap_plus_to_start),
-                        style = MaterialTheme.typography.bodyMedium
-                    )
+            if (state.connectedEndpoints.isEmpty() && state.rememberedPeers.isEmpty()) {
+                item {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 96.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            stringResource(R.string.no_connected_devices),
+                            style = MaterialTheme.typography.titleLarge
+                        )
+                        Text(
+                            stringResource(R.string.tap_plus_to_start),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
                 }
             }
+        }
+    }
+
+    // ---------- MODAL BOTTOM SHEET ----------
+    if (state.showBottomSheet) {
+        ModalBottomSheet(
+            onDismissRequest = { viewModel.onEvent(MainEvent.CloseBottomSheet) }
+        ) {
+            ModalBottom(
+                endpointName = state.endpointName,
+                searchEndsAt = state.searchEndsAt,
+                discoveredDevices = state.discoveredEndpoints,
+                onDeviceClick = { viewModel.onEvent(MainEvent.Connect(it)) },
+                onDeviceCall = { device ->
+                    dial(NearbyConnectionService.peerId(device.fullInfo.endpointName), device.name, false)
+                },
+                onSearchAgain = { withPermissions { viewModel.onEvent(MainEvent.RestartSearch) } }
+            )
         }
     }
 
@@ -814,62 +821,8 @@ fun MainMenuScreen(
         OnConnectionInitiatedDialog(
             info = info,
             onDismissRequest = { viewModel.rejectConnection(id) },
-            onConfirmation = { viewModel.acceptConnection(id) },
+            onConfirmation = { remember -> viewModel.acceptConnection(id, remember) },
             onTimeout = { viewModel.rejectConnection(id) }
         )
-    }
-
-    incomingCall?.let { signal ->
-        val isWalkie = signal.type ==
-            NearbyConnectionService.ConnectionSignalsTypes.INCOMING_WALKIE_TALKIE
-        IncomingCallDialog(
-            endpointName = signal.senderName,
-            isWalkieTalkie = isWalkie,
-            onDismissRequest = {
-                viewModel.sendConnectionSignal(
-                    signal.senderId,
-                    NearbyConnectionService.ConnectionSignalsTypes.CALL_REJECTED
-                )
-                viewModel.clearConnectionSignalReceived()
-            },
-            onConfirmation = {
-                val activityClass =
-                    if (isWalkie) WalkieTalkieActivity::class.java
-                    else CallModeActivity::class.java
-                val intent = Intent(context, activityClass).apply {
-                    putExtra("ENDPOINT_ID", signal.senderId)
-                    putExtra("ENDPOINT_NAME", signal.senderName)
-                    putExtra("IS_INCOMING", true)
-                }
-                context.startActivity(intent)
-                viewModel.sendConnectionSignal(
-                    signal.senderId,
-                    NearbyConnectionService.ConnectionSignalsTypes.CALL_ACCEPTED
-                )
-                viewModel.clearConnectionSignalReceived()
-            }
-        )
-    }
-
-    // ---------- MODAL BOTTOM SHEET ----------
-    if (state.showBottomSheet) {
-        ModalBottomSheet(
-            onDismissRequest = {
-                viewModel.onEvent(MainEvent.CloseBottomSheet)
-            }
-        ) {
-            ModalBottom(
-                selectedIndex = state.selectedIndex,
-                discoveredDevices = state.discoveredEndpoints,
-                onIndexChange = {
-                    viewModel.onEvent(MainEvent.ChangeMode(it))
-                },
-                endpointName = state.endpointName,
-                onDeviceClick = {
-                    viewModel.onEvent(MainEvent.Connect(it))
-                },
-                onRefreshButton ={viewModel.onEvent(MainEvent.RestartConnection)}
-            )
-        }
     }
 }
