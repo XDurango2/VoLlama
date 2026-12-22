@@ -1,13 +1,8 @@
 package com.XDurango.VoLlama.CallMode
 
-import android.Manifest
-import android.content.Intent
 import android.os.Bundle
 import android.view.WindowManager
-import androidx.activity.ComponentActivity
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
-import androidx.annotation.RequiresPermission
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -45,81 +40,49 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
-import com.XDurango.VoLlama.Nearby.NearbyConnectionService
+import com.XDurango.VoLlama.R
 import com.XDurango.VoLlama.ui.theme.VoLlamaTheme
 import dagger.hilt.android.AndroidEntryPoint
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
-import javax.inject.Inject
 
 @AndroidEntryPoint
-class WalkieTalkieActivity : ComponentActivity() {
+class WalkieTalkieActivity : BaseCallActivity() {
 
-    @Inject
-    lateinit var nearbyService: NearbyConnectionService
+    override val isWalkieScreen = true
 
-    @RequiresPermission(Manifest.permission.RECORD_AUDIO)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
-        val endpointId = intent.getStringExtra("ENDPOINT_ID") ?: ""
-        val endpointName = intent.getStringExtra("ENDPOINT_NAME") ?: ""
-        val isIncoming = intent.getBooleanExtra("IS_INCOMING", false)
-
         setContent {
             VoLlamaTheme {
-                val viewModel: CallManager = hiltViewModel()
-                val callState by viewModel.callState.collectAsState()
-                val callUiState by viewModel.callUiState.collectAsState()
-
-                BackHandler { viewModel.onCallEvent(CallEvent.EndCall) }
-
-                LaunchedEffect(callState) {
-                    if (callState == CallState.ENDED) {
-                        stopService(Intent(this@WalkieTalkieActivity, CallAudioService::class.java))
-                        delay(if (callUiState.endReason == CallEndReason.REJECTED) 2000L else 500L)
-                        finish()
-                    }
-                }
-
-                LaunchedEffect(Unit) {
-                    startService(Intent(this@WalkieTalkieActivity, CallAudioService::class.java))
-                    withContext(Dispatchers.IO) {
-                        nearbyService.setCallManager(viewModel)
-                    }
-                    viewModel.initialize(endpointId, endpointName)
-                    viewModel.startWalkieTalkieMode(isIncoming)
-                }
+                val callState by session.callState.collectAsState()
+                val callUiState by session.callUiState.collectAsState()
 
                 WalkieTalkieScreen(
-                    viewModel = viewModel,
-                    endpointId = endpointId,
-                    endpointName = endpointName,
-                    callState = callState,
-                    endReason = callUiState.endReason
+                    session = session,
+                    endpointId = session.currentEndpointId(),
+                    endpointName = callUiState.peerName,
+                    callState = callState
                 )
             }
         }
     }
 }
 
-@RequiresPermission(Manifest.permission.RECORD_AUDIO)
 @Composable
 fun WalkieTalkieScreen(
-    viewModel: CallManager,
+    session: CallSession,
     endpointName: String,
     endpointId: String,
-    callState: CallState = CallState.IN_CALL,
-    endReason: CallEndReason? = null
+    callState: CallState = CallState.IN_CALL
 ) {
-    val callUiState by viewModel.callUiState.collectAsState()
-    val walkieUiState by viewModel.walkieTalkieUiState.collectAsState()
+    val callUiState by session.callUiState.collectAsState()
+    val walkieUiState by session.walkieTalkieUiState.collectAsState()
+    val endReason = callUiState.endReason
     val initials = if (endpointName.isNotEmpty()) endpointName.take(1).uppercase() else "?"
-    val isConnecting = callState == CallState.CONNECTING
+    val isConnecting = callState != CallState.IN_CALL
 
     val pttColor by animateColorAsState(
         targetValue = when {
@@ -181,15 +144,14 @@ fun WalkieTalkieScreen(
                 )
 
                 Text(
-                    text = when {
-                        endReason == CallEndReason.REJECTED -> "Solicitud rechazada"
-                        isConnecting                        -> "Llamando..."
-                        else                                -> "Walkie-Talkie • $endpointId"
-                    },
+                    text = callStatusText(
+                        callState, callUiState, stringResource(R.string.walkie_with_id, endpointId)
+                    ),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = when (endReason) {
-                        CallEndReason.REJECTED -> MaterialTheme.colorScheme.error
-                        else                   -> Color.LightGray.copy(alpha = 0.7f)
+                    color = if (endReason != null || callState == CallState.RECONNECTING) {
+                        MaterialTheme.colorScheme.error
+                    } else {
+                        Color.LightGray.copy(alpha = 0.7f)
                     }
                 )
 
@@ -215,10 +177,11 @@ fun WalkieTalkieScreen(
             ) {
                 Text(
                     text = when {
-                        isConnecting                 -> "Esperando respuesta..."
-                        walkieUiState.isTransmitting -> "Transmitiendo..."
-                        walkieUiState.isReceiving    -> "Recibiendo..."
-                        else                         -> "Mantén para hablar"
+                        callState == CallState.RECONNECTING -> stringResource(R.string.connection_lost)
+                        isConnecting                 -> stringResource(R.string.waiting_for_answer)
+                        walkieUiState.isTransmitting -> stringResource(R.string.transmitting)
+                        walkieUiState.isReceiving    -> stringResource(R.string.receiving)
+                        else                         -> stringResource(R.string.hold_to_talk)
                     },
                     style = MaterialTheme.typography.titleMedium,
                     color = when {
@@ -239,9 +202,9 @@ fun WalkieTalkieScreen(
                             if (isConnecting) return@pointerInput
                             detectTapGestures(
                                 onPress = {
-                                    viewModel.onWalkieTalkieEvent(WalkieTalkieEvent.PressToTalk)
+                                    session.onWalkieTalkieEvent(WalkieTalkieEvent.PressToTalk)
                                     tryAwaitRelease()
-                                    viewModel.onWalkieTalkieEvent(WalkieTalkieEvent.ReleaseToTalk)
+                                    session.onWalkieTalkieEvent(WalkieTalkieEvent.ReleaseToTalk)
                                 }
                             )
                         },
@@ -249,7 +212,7 @@ fun WalkieTalkieScreen(
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Mic,
-                        contentDescription = "Hablar",
+                        contentDescription = stringResource(R.string.talk),
                         modifier = Modifier.size(72.dp),
                         tint = Color.White
                     )
@@ -268,10 +231,10 @@ fun WalkieTalkieScreen(
                 ) {
                     CallControlButton(
                         icon = Icons.Outlined.VolumeUp,
-                        label = "Altavoz",
+                        label = stringResource(R.string.speaker),
                         isActive = callUiState.isSpeakerOn,
                         activeColor = Color(0xFF4CAF50),
-                        onClick = { viewModel.onCallEvent(CallEvent.ToggleSpeaker) }
+                        onClick = { session.onCallEvent(CallEvent.ToggleSpeaker) }
                     )
                 }
 
@@ -279,12 +242,12 @@ fun WalkieTalkieScreen(
                     modifier = Modifier.size(80.dp),
                     shape = CircleShape,
                     color = Color(0xFFF44336),
-                    onClick = { viewModel.onCallEvent(CallEvent.EndCall) }
+                    onClick = { session.onCallEvent(CallEvent.EndCall) }
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = Icons.TwoTone.CallEnd,
-                            contentDescription = "Finalizar",
+                            contentDescription = stringResource(R.string.end),
                             modifier = Modifier.size(36.dp),
                             tint = Color.White
                         )

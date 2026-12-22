@@ -25,6 +25,7 @@ import java.io.PipedOutputStream
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -66,6 +67,9 @@ class AudioEngine @Inject constructor(
     private var captureJob: Job? = null
     private var pipeWriterJob: Job? = null
     private var playbackJob: Job? = null
+
+    private val playbackGeneration = AtomicInteger(0)
+    @Volatile private var playbackStream: InputStream? = null
 
     private var audioQueue: ArrayBlockingQueue<ByteArray>? = null
     private var pipedOutputStream: PipedOutputStream? = null
@@ -131,8 +135,10 @@ class AudioEngine @Inject constructor(
             return
         }
 
+        val generation = playbackGeneration.incrementAndGet()
+        playbackStream = inputStream
         playbackJob = scope.launch(Dispatchers.IO) {
-            runPlayback(inputStream)
+            runPlayback(inputStream, generation)
         }
     }
 
@@ -150,8 +156,12 @@ class AudioEngine @Inject constructor(
 
     fun stopPlayback() {
         isPlaying.set(false)
+        playbackGeneration.incrementAndGet()
         playbackJob?.cancel()
         playbackJob = null
+        // Desbloquea un read() pendiente del stream anterior.
+        try { playbackStream?.close() } catch (_: Exception) {}
+        playbackStream = null
     }
 
     fun stopAll() {
@@ -241,7 +251,7 @@ class AudioEngine @Inject constructor(
         }
     }
 
-    private suspend fun runPlayback(inputStream: InputStream) =
+    private suspend fun runPlayback(inputStream: InputStream, generation: Int) =
         withContext(Dispatchers.IO) {
             var track: AudioTrack? = null
             try {
@@ -268,7 +278,7 @@ class AudioEngine @Inject constructor(
                 track.play()
 
                 val buffer = ByteArray(FRAME_SIZE)
-                while (isActive && isPlaying.get()) {
+                while (isActive && isPlaying.get() && generation == playbackGeneration.get()) {
                     val read = inputStream.read(buffer)
                     if (read == -1) break
                     if (read > 0) track.write(buffer, 0, read)
@@ -276,10 +286,14 @@ class AudioEngine @Inject constructor(
             } catch (e: Exception) {
                 e.printStackTrace()
             } finally {
-                isPlaying.set(false)
                 try { track?.stop(); track?.release(); inputStream.close() } catch (_: Exception) {}
-                audioTrack = null
-                onPlaybackEnded?.invoke()
+                // Una reproducción ya reemplazada no toca el estado de la actual.
+                if (generation == playbackGeneration.get()) {
+                    isPlaying.set(false)
+                    audioTrack = null
+                    playbackStream = null
+                    onPlaybackEnded?.invoke()
+                }
             }
         }
 }

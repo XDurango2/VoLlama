@@ -1,0 +1,101 @@
+<resources>
+    <!-- Language menu -->
+    <string name="language">Language</string>
+    <string name="language_system">System default</string>
+
+    <!-- Main screen -->
+    <string name="start_connection">Start connection</string>
+    <string name="known_devices">Known devices</string>
+    <string name="not_connected">Not connected</string>
+    <string name="connecting_status">Connecting…</string>
+    <string name="cancel">Cancel</string>
+    <string name="no_connected_devices">No devices connected</string>
+    <string name="tap_plus_to_start">Tap the + button to start</string>
+    <string name="connected_with_id">Connected • %1$s</string>
+    <string name="disconnect">Disconnect</string>
+    <string name="walkie">Walkie</string>
+    <string name="call">Call</string>
+    <string name="connect">Connect</string>
+    <string name="connect_and_call">Connect &amp; call</string>
+
+    <!-- Connect sheet -->
+    <string name="ready_to_connect">Ready to connect</string>
+    <string name="open_on_other_phone">Open VoLlama on the other phone and tap Start connection there too.</string>
+    <string name="searching_countdown">Searching… %1$d:%2$02d</string>
+    <string name="not_searching">Not searching</string>
+    <string name="not_searching_desc">Phones that are searching can still find you.</string>
+    <string name="search_again">Search again</string>
+    <string name="available_devices">Nearby phones (%1$d)</string>
+    <string name="restart_search">Restart search</string>
+    <string name="you_appear_as">You appear as %1$s</string>
+
+    <!-- Remembered phones -->
+    <string name="remember_this_phone">Remember this phone</string>
+    <string name="stop_remembering">Stop remembering this phone</string>
+
+    <!-- Status messages -->
+    <string name="toast_connecting">Connecting…</string>
+    <string name="toast_disconnected">Disconnected</string>
+
+    <!-- Connection request dialog -->
+    <string name="connection_request">Connection request</string>
+    <string name="verification_code">Verification code: %1$s</string>
+    <plurals name="request_expires_in">
+        <item quantity="one">This request expires in %1$d second</item>
+        <item quantity="other">This request expires in %1$d seconds</item>
+    </plurals>
+    <string name="decline">Decline</string>
+    <string name="accept">Accept</string>
+    <string name="ok">OK</string>
+
+    <!-- Incoming call dialog -->
+    <string name="walkie_request">Walkie-talkie request</string>
+    <string name="call_request">Incoming call</string>
+    <string name="answer_call">Answer</string>
+
+    <!-- Ringing -->
+    <string name="incoming_channel_name">Incoming calls</string>
+    <string name="missed_channel_name">Missed calls</string>
+    <string name="missed_call_from">Missed call from %1$s</string>
+
+    <!-- Connection error dialog -->
+    <string name="something_went_wrong">Something went wrong</string>
+    <string name="connection_declined">Connection declined</string>
+    <string name="connection_error">Connection failed. Please try again.</string>
+    <string name="unknown_error">Unknown error</string>
+
+    <!-- Call screen -->
+    <string name="connecting">Connecting…</string>
+    <string name="calling">Calling…</string>
+    <string name="reconnecting">Reconnecting… %1$s</string>
+    <string name="couldnt_reach">Couldn\'t reach %1$s</string>
+    <string name="no_answer">No answer</string>
+    <string name="connection_lost">Connection lost</string>
+    <string name="call_declined">Call declined</string>
+    <string name="in_call_with_id">In call • %1$s</string>
+    <string name="muted">Muted</string>
+    <string name="mute">Mute</string>
+    <string name="speaker">Speaker</string>
+    <string name="add">Add</string>
+    <string name="end_call">End call</string>
+
+    <!-- Walkie-talkie screen -->
+    <string name="request_declined">Request declined</string>
+    <string name="walkie_with_id">Walkie-talkie • %1$s</string>
+    <string name="waiting_for_answer">Waiting for answer…</string>
+    <string name="transmitting">Transmitting…</string>
+    <string name="receiving">Receiving…</string>
+    <string name="hold_to_talk">Hold to talk</string>
+    <string name="talk">Talk</string>
+    <string name="end">End</string>
+
+    <!-- Return to call -->
+    <string name="return_to_call">Return to call</string>
+    <string name="return_to_walkie">Return to walkie-talkie</string>
+    <string name="walkie_in_progress">Walkie-talkie in progress</string>
+
+    <!-- Call notification -->
+    <string name="call_channel_name">Ongoing call</string>
+    <string name="call_channel_description">Shown while a voice call is active</string>
+    <string name="call_in_progress">Call in progress</string>
+</resources>
