@@ -1,0 +1,84 @@
+<resources>
+    <!-- Language menu -->
+    <string name="language">Language</string>
+    <string name="language_system">System default</string>
+
+    <!-- Main screen -->
+    <string name="start_connection">Start connection</string>
+    <string name="connected_devices">Connected devices</string>
+    <string name="no_connected_devices">No devices connected</string>
+    <string name="tap_plus_to_start">Tap the + button to start</string>
+    <string name="connected_with_id">Connected • %1$s</string>
+    <string name="disconnect">Disconnect</string>
+    <string name="walkie">Walkie</string>
+    <string name="call">Call</string>
+    <string name="connect">Connect</string>
+
+    <!-- Connect sheet -->
+    <string name="ready_to_connect">Ready to connect</string>
+    <string name="mode_discover">Find a phone</string>
+    <string name="mode_advertise">Wait for a connection</string>
+    <string name="available_devices">Available devices (%1$d)</string>
+    <string name="restart_search">Restart search</string>
+    <string name="you_appear_as">You appear as %1$s</string>
+    <string name="searching_for_devices">Searching for devices…</string>
+    <string name="waiting_for_connection">Waiting for someone to connect…</string>
+    <string name="others_can_see_you">Other devices can see you now</string>
+
+    <!-- Status messages -->
+    <string name="toast_connecting">Connecting…</string>
+    <string name="toast_disconnected">Disconnected</string>
+    <string name="toast_searching">Searching for devices</string>
+    <string name="toast_search_error">Search failed</string>
+    <string name="toast_waiting">Waiting for a connection</string>
+    <string name="toast_advertise_error">Couldn\'t become visible</string>
+
+    <!-- Connection request dialog -->
+    <string name="connection_request">Connection request</string>
+    <string name="verification_code">Verification code: %1$s</string>
+    <plurals name="request_expires_in">
+        <item quantity="one">This request expires in %1$d second</item>
+        <item quantity="other">This request expires in %1$d seconds</item>
+    </plurals>
+    <string name="decline">Decline</string>
+    <string name="accept">Accept</string>
+    <string name="ok">OK</string>
+
+    <!-- Incoming call dialog -->
+    <string name="walkie_request">Walkie-talkie request</string>
+    <string name="call_request">Call request</string>
+    <string name="walkie_request_message">%1$s wants to start a walkie-talkie with you. Accept?</string>
+    <string name="call_request_message">%1$s is calling you. Accept the call?</string>
+    <string name="accept_call">Accept call</string>
+
+    <!-- Connection error dialog -->
+    <string name="something_went_wrong">Something went wrong</string>
+    <string name="connection_declined">Connection declined</string>
+    <string name="connection_error">Connection failed. Please try again.</string>
+    <string name="unknown_error">Unknown error</string>
+
+    <!-- Call screen -->
+    <string name="calling">Calling…</string>
+    <string name="call_declined">Call declined</string>
+    <string name="in_call_with_id">In call • %1$s</string>
+    <string name="muted">Muted</string>
+    <string name="mute">Mute</string>
+    <string name="speaker">Speaker</string>
+    <string name="add">Add</string>
+    <string name="end_call">End call</string>
+
+    <!-- Walkie-talkie screen -->
+    <string name="request_declined">Request declined</string>
+    <string name="walkie_with_id">Walkie-talkie • %1$s</string>
+    <string name="waiting_for_answer">Waiting for answer…</string>
+    <string name="transmitting">Transmitting…</string>
+    <string name="receiving">Receiving…</string>
+    <string name="hold_to_talk">Hold to talk</string>
+    <string name="talk">Talk</string>
+    <string name="end">End</string>
+
+    <!-- Call notification -->
+    <string name="call_channel_name">Ongoing call</string>
+    <string name="call_channel_description">Shown while a voice call is active</string>
+    <string name="call_in_progress">Call in progress</string>
+</resources>

@@ -38,16 +38,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.XDurango.VoLlama.AppLanguage
 import com.XDurango.VoLlama.Nearby.NearbyConnectionService
+import com.XDurango.VoLlama.R
 import com.XDurango.VoLlama.ui.theme.VoLlamaTheme
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
+import android.content.Context
 import android.content.Intent
 import android.os.PowerManager
 import androidx.activity.compose.BackHandler
@@ -58,6 +62,10 @@ class CallModeActivity : ComponentActivity() {
     lateinit var nearbyService: NearbyConnectionService
 
     private var proximityWakeLock: PowerManager.WakeLock? = null
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLanguage.wrap(newBase))
+    }
 
     @RequiresPermission(Manifest.permission.RECORD_AUDIO)
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -180,9 +188,9 @@ fun CallScreen(
 
                 Text(
                     text = when {
-                        callState == CallState.CONNECTING                     -> "Llamando..."
-                        callUiState.endReason == CallEndReason.REJECTED       -> "Llamada rechazada"
-                        else                                                  -> "Llamada en curso • $endpointId"
+                        callState == CallState.CONNECTING                     -> stringResource(R.string.calling)
+                        callUiState.endReason == CallEndReason.REJECTED       -> stringResource(R.string.call_declined)
+                        else                                                  -> stringResource(R.string.in_call_with_id, endpointId)
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = when (callUiState.endReason) {
@@ -218,7 +226,7 @@ fun CallScreen(
                 ) {
                     CallControlButton(
                         icon = if (callUiState.isMuted) Icons.Outlined.MicOff else Icons.Outlined.Mic,
-                        label = if (callUiState.isMuted) "Silenciado" else "Silenciar",
+                        label = stringResource(if (callUiState.isMuted) R.string.muted else R.string.mute),
                         isActive = callUiState.isMuted,
                         activeColor = MaterialTheme.colorScheme.error,
                         onClick = { viewModel.onCallEvent(CallEvent.ToggleMute) }
@@ -226,7 +234,7 @@ fun CallScreen(
 
                     CallControlButton(
                         icon = Icons.Outlined.VolumeUp,
-                        label = "Altavoz",
+                        label = stringResource(R.string.speaker),
                         isActive = callUiState.isSpeakerOn,
                         activeColor = Color(0xFF4CAF50),
                         onClick = { viewModel.onCallEvent(CallEvent.ToggleSpeaker) }
@@ -234,7 +242,7 @@ fun CallScreen(
 
                     CallControlButton(
                         icon = Icons.Outlined.Add,
-                        label = "Añadir",
+                        label = stringResource(R.string.add),
                         isActive = false,
                         onClick = { /* TODO: conferencia */ }
                     )
@@ -250,7 +258,7 @@ fun CallScreen(
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = Icons.TwoTone.CallEnd,
-                            contentDescription = "Finalizar llamada",
+                            contentDescription = stringResource(R.string.end_call),
                             modifier = Modifier.size(36.dp),
                             tint = Color.White
                         )

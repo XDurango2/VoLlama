@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.viewModelScope
 import com.XDurango.VoLlama.Nearby.NearbyConnectionService
+import com.XDurango.VoLlama.R
 import com.google.android.gms.nearby.connection.ConnectionInfo
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,8 +25,8 @@ class ViewModelApp @Inject constructor(private val nearbyService: NearbyConnecti
     val uiState = _uiState.asStateFlow()
 
     // ---------------- ONE-SHOT EVENTS ----------------
-    private val _toastMessage = MutableStateFlow<String?>(null)
-    val toastMessage: StateFlow<String?> = _toastMessage.asStateFlow()
+    private val _toastMessage = MutableStateFlow<Int?>(null)
+    val toastMessage: StateFlow<Int?> = _toastMessage.asStateFlow()
 
     val showConnectionDialog: LiveData<Pair<String, ConnectionInfo>?> =
         nearbyService.showConnectionDialog
@@ -67,7 +68,7 @@ class ViewModelApp @Inject constructor(private val nearbyService: NearbyConnecti
 
             is MainEvent.Connect -> {
                 nearbyService.requestConnection(event.endpointId)
-                _toastMessage.value = "Intentando conectar..."
+                _toastMessage.value = R.string.toast_connecting
             }
             is MainEvent.RestartConnection -> {
                 restartConnection()
@@ -77,7 +78,7 @@ class ViewModelApp @Inject constructor(private val nearbyService: NearbyConnecti
 
             is MainEvent.Disconnect -> {
                 nearbyService.disconnectFromEndpoint(event.endpointId)
-                _toastMessage.value = "Desconectado"
+                _toastMessage.value = R.string.toast_disconnected
             }
         }
     }
@@ -91,8 +92,8 @@ class ViewModelApp @Inject constructor(private val nearbyService: NearbyConnecti
 
     private fun startDiscovery() {
         nearbyService.startDiscovery(
-            onSuccess = { _toastMessage.value = "Buscando dispositivos" },
-            onFailure = { _toastMessage.value = "Error en búsqueda" }
+            onSuccess = { _toastMessage.value = R.string.toast_searching },
+            onFailure = { _toastMessage.value = R.string.toast_search_error }
         )
     }
 
@@ -102,8 +103,8 @@ class ViewModelApp @Inject constructor(private val nearbyService: NearbyConnecti
 
     private fun startAdvertising() {
         nearbyService.startAdvertising(
-            onSuccess = { _toastMessage.value = "Esperando conexión" },
-            onFailure = { _toastMessage.value = "Error en advertising" }
+            onSuccess = { _toastMessage.value = R.string.toast_waiting },
+            onFailure = { _toastMessage.value = R.string.toast_advertise_error }
         )
     }
 

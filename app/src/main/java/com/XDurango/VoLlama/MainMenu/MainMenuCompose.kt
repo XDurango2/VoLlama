@@ -1,6 +1,7 @@
 package com.XDurango.VoLlama.MainMenu
 
 import android.Manifest
+import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -28,14 +29,18 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.outlined.CallReceived
 import androidx.compose.material.icons.outlined.ConnectWithoutContact
+import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Phone
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -66,12 +71,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.XDurango.VoLlama.AppLanguage
+import com.XDurango.VoLlama.R
 import com.XDurango.VoLlama.CallMode.CallModeActivity
 import com.XDurango.VoLlama.CallMode.WalkieTalkieActivity
 import com.XDurango.VoLlama.Nearby.NearbyConnectionService
@@ -172,7 +181,7 @@ fun OnConnectionInitiatedDialog(
                 Spacer(modifier = Modifier.height(20.dp))
 
                 Text(
-                    text = "Solicitud de conexión",
+                    text = stringResource(R.string.connection_request),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -189,7 +198,7 @@ fun OnConnectionInitiatedDialog(
                 Spacer(modifier = Modifier.height(4.dp))
 
                 Text(
-                    text = "Código de verificación: ${info.authenticationDigits}",
+                    text = stringResource(R.string.verification_code, info.authenticationDigits),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -197,7 +206,7 @@ fun OnConnectionInitiatedDialog(
                 Spacer(modifier = Modifier.height(4.dp))
 
                 Text(
-                    text = "La solicitud expirará en $secondsLeft segundos",
+                    text = pluralStringResource(R.plurals.request_expires_in, secondsLeft, secondsLeft),
                     style = MaterialTheme.typography.labelSmall,
                     color = when {
                         secondsLeft > 4 -> MaterialTheme.colorScheme.onSurfaceVariant
@@ -222,7 +231,7 @@ fun OnConnectionInitiatedDialog(
                             contentColor = MaterialTheme.colorScheme.error
                         )
                     ) {
-                        Text("Rechazar")
+                        Text(stringResource(R.string.decline))
                     }
 
                     Spacer(modifier = Modifier.width(12.dp))
@@ -237,7 +246,7 @@ fun OnConnectionInitiatedDialog(
                             }
                         }
                     ) {
-                        Text("Aceptar")
+                        Text(stringResource(R.string.accept))
                     }
                 }
             }
@@ -268,24 +277,24 @@ fun IncomingCallDialog(
                 contentDescription = null
             )
         },
-        title = { Text(if (isWalkieTalkie) "Solicitud de Walkie-Talkie" else "Solicitud de llamada") },
+        title = { Text(stringResource(if (isWalkieTalkie) R.string.walkie_request else R.string.call_request)) },
         text = {
             Text(
-                if (isWalkieTalkie)
-                    "$endpointName quiere iniciar un Walkie-Talkie contigo, ¿deseas aceptar?"
-                else
-                    "$endpointName intenta iniciar una llamada contigo, ¿deseas aceptarla?"
+                stringResource(
+                    if (isWalkieTalkie) R.string.walkie_request_message else R.string.call_request_message,
+                    endpointName
+                )
             )
         },
         onDismissRequest = { onDismissRequest() },
         confirmButton = {
             TextButton(onClick = onConfirmation) {
-                Text(if (isWalkieTalkie) "Aceptar" else "Aceptar llamada")
+                Text(stringResource(if (isWalkieTalkie) R.string.accept else R.string.accept_call))
             }
         },
         dismissButton = {
             Button(onClick = { onDismissRequest() }) {
-                Text("Rechazar")
+                Text(stringResource(R.string.decline))
             }
         }
     )
@@ -298,19 +307,21 @@ fun ConnectionErrorDialog(
 ) {
     AlertDialog(
         onDismissRequest = onConfirmation,
-        title = { Text("Hubo un Problema") },
+        title = { Text(stringResource(R.string.something_went_wrong)) },
         text = {
             Text(
-                when (connectionStatus) {
-                    NearbyConnectionService.NearbyStatus.REJECTED -> "Conexión Rechazada"
-                    NearbyConnectionService.NearbyStatus.CONNECTION_ERROR -> "Hubo un error de conexión, intente nuevamente"
-                    else -> "Error desconocido"
-                }
+                stringResource(
+                    when (connectionStatus) {
+                        NearbyConnectionService.NearbyStatus.REJECTED -> R.string.connection_declined
+                        NearbyConnectionService.NearbyStatus.CONNECTION_ERROR -> R.string.connection_error
+                        else -> R.string.unknown_error
+                    }
+                )
             )
         },
         confirmButton = {
             Button(onClick = onConfirmation) {
-                Text("Aceptar")
+                Text(stringResource(R.string.ok))
             }
         }
     )
@@ -350,7 +361,7 @@ fun DiscoveredDeviceCard(
                 onClick = onClick,
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
             ) {
-                Text("Conectar")
+                Text(stringResource(R.string.connect))
             }
         }
     }
@@ -402,7 +413,7 @@ fun ConnectedDeviceCard(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "Conectado • $endpointId",
+                            text = stringResource(R.string.connected_with_id, endpointId),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -415,7 +426,7 @@ fun ConnectedDeviceCard(
                         contentColor = MaterialTheme.colorScheme.error
                     )
                 ) {
-                    Icon(Icons.Default.Close, contentDescription = "Desconectar")
+                    Icon(Icons.Default.Close, contentDescription = stringResource(R.string.disconnect))
                 }
             }
 
@@ -436,7 +447,7 @@ fun ConnectedDeviceCard(
                         modifier = Modifier.size(20.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Walkie")
+                    Text(stringResource(R.string.walkie))
                 }
 
                 Button(
@@ -451,7 +462,7 @@ fun ConnectedDeviceCard(
                         modifier = Modifier.size(20.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Llamar")
+                    Text(stringResource(R.string.call))
                 }
             }
         }
@@ -466,7 +477,7 @@ fun ModalBottom(selectedIndex: Int,
                 discoveredDevices: List<NearbyConnectionService.DiscoveredEndpoint>,
                 onDeviceClick: (String) -> Unit,
                 onRefreshButton: ()-> Unit){
-    val options = listOf("Quiero conectarme!", "Espero una conexión")
+    val options = listOf(stringResource(R.string.mode_discover), stringResource(R.string.mode_advertise))
     val deviceCount = discoveredDevices.size
 
     Column(
@@ -477,7 +488,7 @@ fun ModalBottom(selectedIndex: Int,
         horizontalAlignment = Alignment.Start,
     ) {
         Text(
-            "¡Estás listo para conectarte!",
+            stringResource(R.string.ready_to_connect),
             style = MaterialTheme.typography.headlineSmall
         )
 
@@ -509,17 +520,17 @@ fun ModalBottom(selectedIndex: Int,
                 Spacer(modifier = Modifier.height(12.dp))
                 Row(modifier = Modifier.fillMaxWidth(),verticalAlignment = Alignment.Top) {
                     Text(
-                        text = "Dispositivos disponibles ($deviceCount)",
+                        text = stringResource(R.string.available_devices, deviceCount),
                         style = MaterialTheme.typography.titleMedium
                     )
 
                     Spacer(modifier = Modifier.weight(1f))
                     IconButton(onClick = onRefreshButton) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Reiniciar Búsqueda")
+                        Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.restart_search))
                     }
                 }
                 Text(
-                    text = "apareces como $endpointName",
+                    text = stringResource(R.string.you_appear_as, endpointName),
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Bold
                 )
@@ -535,7 +546,7 @@ fun ModalBottom(selectedIndex: Int,
                         )
                         Spacer(modifier = Modifier.height(12.dp))
                         Text(
-                            "Buscando dispositivos...",
+                            stringResource(R.string.searching_for_devices),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -568,17 +579,50 @@ fun ModalBottom(selectedIndex: Int,
                         modifier = Modifier.fillMaxWidth()
                     )
                     Text(
-                        "Esperando que alguien se conecte...",
+                        stringResource(R.string.waiting_for_connection),
                         style = MaterialTheme.typography.bodyMedium,
                         textAlign = TextAlign.Center
                     )
                     Text(
-                        "Otros dispositivos pueden verte ahora",
+                        stringResource(R.string.others_can_see_you),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center
                     )
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LanguageMenu() {
+    val context = LocalContext.current
+    val activity = context as? Activity ?: return
+    var expanded by remember { mutableStateOf(false) }
+    val current = remember(expanded) { AppLanguage.current(context) }
+    val options = listOf(
+        AppLanguage.SYSTEM to R.string.language_system,
+        "en" to R.string.language_english,
+        "es" to R.string.language_spanish
+    )
+
+    Box {
+        IconButton(onClick = { expanded = true }) {
+            Icon(Icons.Outlined.Language, contentDescription = stringResource(R.string.language))
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            options.forEach { (tag, label) ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(label)) },
+                    onClick = {
+                        expanded = false
+                        if (tag != current) AppLanguage.set(activity, tag)
+                    },
+                    trailingIcon = if (tag == current) {
+                        { Icon(Icons.Default.Check, contentDescription = null) }
+                    } else null
+                )
             }
         }
     }
@@ -658,7 +702,7 @@ fun MainMenuScreen(
     // ---------- ONE SHOT UI EFFECTS ----------
     LaunchedEffect(toastMessage) {
         toastMessage?.let {
-            snackbarHostState.showSnackbar(it)
+            snackbarHostState.showSnackbar(context.getString(it))
             viewModel.clearToastMessage()
         }
     }
@@ -677,12 +721,13 @@ fun MainMenuScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("VoLlama - Voice Chat") }
+                title = { Text(stringResource(R.string.app_title)) },
+                actions = { LanguageMenu() }
             )
         },
         floatingActionButton = {
             ExtendedFloatingActionButton(
-                text = { Text("Iniciar conexión") },
+                text = { Text(stringResource(R.string.start_connection)) },
                 icon = { Icon(Icons.Default.Add, null) },
                 onClick = {
                     if (hasAllPermissions(context ,permissions)) {
@@ -708,7 +753,7 @@ fun MainMenuScreen(
 
                 item {
                     Text(
-                        "Dispositivos Conectados",
+                        stringResource(R.string.connected_devices),
                         style = MaterialTheme.typography.headlineSmall,
                         modifier = Modifier.padding(bottom = 8.dp)
                     )
@@ -752,11 +797,11 @@ fun MainMenuScreen(
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        "No hay dispositivos conectados",
+                        stringResource(R.string.no_connected_devices),
                         style = MaterialTheme.typography.titleLarge
                     )
                     Text(
-                        "Presiona el botón + para comenzar",
+                        stringResource(R.string.tap_plus_to_start),
                         style = MaterialTheme.typography.bodyMedium
                     )
                 }
