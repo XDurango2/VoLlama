@@ -1,7 +1,11 @@
 package com.XDurango.VoLlama.MainMenu
 
 import android.app.Activity
+import android.bluetooth.BluetoothAdapter
+import android.content.Context
+import android.content.Intent
 import android.os.SystemClock
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -27,6 +31,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.outlined.BluetoothDisabled
 import androidx.compose.material.icons.outlined.ConnectWithoutContact
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Phone
@@ -529,6 +534,40 @@ private fun CancelConnectingButton(onClick: () -> Unit, modifier: Modifier) {
     }
 }
 
+/** Pide al sistema encender Bluetooth; si no se puede, abre los ajustes de Bluetooth. */
+private fun requestBluetoothOn(context: Context) {
+    try {
+        context.startActivity(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE))
+    } catch (e: Exception) {
+        context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
+    }
+}
+
+@Composable
+fun BluetoothOffCard(onTurnOn: () -> Unit, modifier: Modifier = Modifier) {
+    ElevatedCard(
+        modifier = modifier.fillMaxWidth(),
+        colors = CardDefaults.elevatedCardColors(
+            containerColor = MaterialTheme.colorScheme.errorContainer,
+            contentColor = MaterialTheme.colorScheme.onErrorContainer
+        )
+    ) {
+        Row(
+            modifier = Modifier.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(Icons.Outlined.BluetoothDisabled, contentDescription = null)
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(stringResource(R.string.bluetooth_off), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.bluetooth_off_desc), style = MaterialTheme.typography.bodySmall)
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Button(onClick = onTurnOn) { Text(stringResource(R.string.turn_on_bluetooth)) }
+        }
+    }
+}
+
 private fun secondsUntil(endsAt: Long?): Int =
     if (endsAt == null) 0
     else ((endsAt - SystemClock.elapsedRealtime() + 999) / 1000).toInt().coerceAtLeast(0)
@@ -541,7 +580,9 @@ fun ModalBottom(
     discoveredDevices: List<NearbyConnectionService.DiscoveredEndpoint>,
     onDeviceClick: (String) -> Unit,
     onDeviceCall: (NearbyConnectionService.DiscoveredEndpoint) -> Unit,
-    onSearchAgain: () -> Unit
+    onSearchAgain: () -> Unit,
+    bluetoothOn: Boolean,
+    onTurnOnBluetooth: () -> Unit
 ) {
     val searching = searchEndsAt != null
     var secondsLeft by remember(searchEndsAt) { mutableIntStateOf(secondsUntil(searchEndsAt)) }
@@ -575,6 +616,11 @@ fun ModalBottom(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+
+        if (!bluetoothOn) {
+            Spacer(modifier = Modifier.height(16.dp))
+            BluetoothOffCard(onTurnOn = onTurnOnBluetooth)
+        }
 
         Spacer(modifier = Modifier.height(20.dp))
 
@@ -712,6 +758,8 @@ fun MainMenuScreen(
         withPermissions { context.startActivity(CallScreens.dialIntent(context, peerId, peerName, walkie)) }
     }
 
+    val turnOnBluetooth: () -> Unit = { withPermissions { requestBluetoothOn(context) } }
+
     val snackbarHostState = remember { SnackbarHostState() }
 
     // ---------- ONE SHOT UI EFFECTS ----------
@@ -775,6 +823,10 @@ fun MainMenuScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+            if (!state.bluetoothOn) {
+                item { BluetoothOffCard(onTurnOn = turnOnBluetooth, modifier = Modifier.padding(bottom = 8.dp)) }
+            }
+
             if (knownDevices.isNotEmpty()) {
                 item {
                     Text(
@@ -850,7 +902,9 @@ fun MainMenuScreen(
                 onDeviceCall = { device ->
                     dial(NearbyConnectionService.peerId(device.fullInfo.endpointName), device.name, false)
                 },
-                onSearchAgain = { withPermissions { viewModel.onEvent(MainEvent.RestartSearch) } }
+                onSearchAgain = { withPermissions { viewModel.onEvent(MainEvent.RestartSearch) } },
+                bluetoothOn = state.bluetoothOn,
+                onTurnOnBluetooth = turnOnBluetooth
             )
         }
     }

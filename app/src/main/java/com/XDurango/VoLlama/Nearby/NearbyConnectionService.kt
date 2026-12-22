@@ -1,6 +1,12 @@
 package com.XDurango.VoLlama.Nearby
 
+import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothManager
+import android.content.BroadcastReceiver
+import android.content.Intent
+import android.content.IntentFilter
 import android.os.Build
+import androidx.core.content.ContextCompat
 import android.os.SystemClock
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
@@ -162,9 +168,30 @@ class NearbyConnectionService(private val context: Context) {
 
     val isAppInForeground: Boolean get() = appInForeground
 
+    private val bluetoothAdapter =
+        (context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager)?.adapter
+    private val _bluetoothOn = MutableStateFlow(bluetoothAdapter?.isEnabled ?: true)
+    /** Sin Bluetooth, Nearby no puede anunciar ni buscar. */
+    val bluetoothOn: StateFlow<Boolean> = _bluetoothOn.asStateFlow()
+
     init {
         // Recordar el primer teléfono (u olvidar el último) cambia si hay que anunciar.
         serviceScope.launch { rememberedPeers.peers.drop(1).collect { updateRadios() } }
+
+        ContextCompat.registerReceiver(context, object : BroadcastReceiver() {
+            override fun onReceive(c: Context, intent: Intent) {
+                val on = intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR) ==
+                    BluetoothAdapter.STATE_ON
+                if (on == _bluetoothOn.value) return
+                _bluetoothOn.value = on
+                // Reinicia de inmediato en lugar de esperar el siguiente reintento.
+                if (on) {
+                    searchJob?.cancel()
+                    searchJob = null
+                    updateRadios()
+                }
+            }
+        }, IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED)
     }
 
     // ── Modos ─────────────────────────────────────────────────────────────────
@@ -297,7 +324,7 @@ class NearbyConnectionService(private val context: Context) {
         if (!advertise && !discover) return
         searchJob = serviceScope.launch {
             while (isActive) {
-                if (_nearbyStatus.value == NearbyStatus.IN_PROGRESS) {
+                if (_nearbyStatus.value == NearbyStatus.IN_PROGRESS || !_bluetoothOn.value) {
                     delay(SEARCH_RETRY_MS)
                     continue
                 }

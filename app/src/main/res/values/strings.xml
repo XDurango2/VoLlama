@@ -14,6 +14,9 @@
     <string name="not_connected">No conectado</string>
     <string name="connecting_status">Conectando…</string>
     <string name="cancel">Cancelar</string>
+    <string name="bluetooth_off">Bluetooth está apagado</string>
+    <string name="bluetooth_off_desc">VoLlama necesita Bluetooth para encontrar otros teléfonos y conectarse.</string>
+    <string name="turn_on_bluetooth">Activar</string>
     <string name="no_connected_devices">No hay dispositivos conectados</string>
     <string name="tap_plus_to_start">Presiona el botón + para comenzar</string>
     <string name="connected_with_id">Conectado • %1$s</string>

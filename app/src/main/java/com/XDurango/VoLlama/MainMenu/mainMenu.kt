@@ -24,7 +24,9 @@ data class MainMenuUiState(
 
     /** Teléfono al que se está conectando para llamar, o null. */
     val connectingPeerId: String? = null,
-    val connectingWalkie: Boolean = false
+    val connectingWalkie: Boolean = false,
+
+    val bluetoothOn: Boolean = true
 ) {
     /** Los teléfonos recordados (conectados o no) y luego los conectados sin recordar. */
     val knownDevices: List<KnownDevice>

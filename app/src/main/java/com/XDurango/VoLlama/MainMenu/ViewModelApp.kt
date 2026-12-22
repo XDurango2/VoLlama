@@ -139,8 +139,8 @@ class ViewModelApp @Inject constructor(private val nearbyService: NearbyConnecti
                 nearbyService.connectedEndpoints,
                 nearbyService.nearbyMode,
                 nearbyService.rememberedPeers.peers,
-                combine(nearbyService.searchEndsAt, nearbyService.pairingOpen, ::Pair)
-            ) { discovered, connected, mode, remembered, (searchEndsAt, pairingOpen) ->
+                combine(nearbyService.searchEndsAt, nearbyService.pairingOpen, nearbyService.bluetoothOn, ::Triple)
+            ) { discovered, connected, mode, remembered, (searchEndsAt, pairingOpen, bluetoothOn) ->
                 MainMenuUiState(
                     discoveredEndpoints = discovered.map { (id, info) ->
                         NearbyConnectionService.DiscoveredEndpoint(
@@ -154,7 +154,8 @@ class ViewModelApp @Inject constructor(private val nearbyService: NearbyConnecti
                     nearbyStatus = mode,
                     rememberedPeers = remembered,
                     searchEndsAt = searchEndsAt,
-                    showBottomSheet = pairingOpen
+                    showBottomSheet = pairingOpen,
+                    bluetoothOn = bluetoothOn
                 )
             }.collect { next ->
                 _uiState.update { state ->
@@ -164,7 +165,8 @@ class ViewModelApp @Inject constructor(private val nearbyService: NearbyConnecti
                         nearbyStatus = next.nearbyStatus,
                         rememberedPeers = next.rememberedPeers,
                         searchEndsAt = next.searchEndsAt,
-                        showBottomSheet = next.showBottomSheet
+                        showBottomSheet = next.showBottomSheet,
+                        bluetoothOn = next.bluetoothOn
                     )
                 }
             }
